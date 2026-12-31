@@ -23,6 +23,14 @@ packages:
   SwiftUISnapshotTesting:
     url: https://github.com/gabriel/swiftui-snapshot-testing
     exactVersion: 0.1.14
+  # Later SnapshotTesting dependencies use different package identities on
+  # Swift 6.3 and 6.4. Keep a single reproducible graph across both toolchains.
+  SwiftCustomDump:
+    url: https://github.com/pointfreeco/swift-custom-dump
+    exactVersion: 1.7.0
+  XCTestDynamicOverlay:
+    url: https://github.com/pointfreeco/xctest-dynamic-overlay
+    exactVersion: 1.11.0
 settings:
   base:
     SWIFT_VERSION: "6.0"
