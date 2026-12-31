@@ -33,6 +33,25 @@ The smoke tasks create their own temporary `TART_HOME`. The boot test downloads 
 
 Window tests use a synthetic inventory, a temporary profile database and separate preferences. ScreenCaptureKit captures only the test process’s own windows. To refresh the README images, run `mise test-ui` and copy `library.png`, `running-dark.png` and `hardware-sheet.png` into `docs/images`, renaming the last one to `hardware.png`.
 
+## Check the packaged app with a live image
+
+This optional check downloads a public image and boots a guest. Close other Tarty windows, build with `mise package`, then launch a separate library from the checkout.
+
+```sh
+scratch=$(mktemp -d)
+mkdir "$scratch/Shared"
+echo "Tarty folder check" > "$scratch/Shared/hello.txt"
+echo "$scratch"
+TART_HOME="$scratch/Library" dist/Tarty.app/Contents/MacOS/Tarty
+```
+
+1. Confirm **Settings → Tart** shows the temporary library. Use **Pull Image → Choose Image → Debian**. Inspect progress in Activity, then create a local VM from the cached tag.
+2. In **Configure → Startup**, enable host-only networking and turn off clipboard sharing and audio. Add only the temporary `Shared` folder. Leave **Read only** on.
+3. Start headless with **⇧⌘↩**. Verify that Tarty displays the guest’s IP address and that **Guest Agent → Check** reports **Connected**. If SSH is configured, connect with a test account.
+4. Follow [Tart’s Linux mounting instructions](https://tart.run/quick-start/#accessing-mounted-directories-in-linux-guests). Confirm the guest can read `Shared/hello.txt` and cannot create a second file in the shared folder. Unmount it and end any client sessions.
+5. Stop the VM, rename it and check that its share is still listed. Duplicate it and check that the copy has no shares. Delete both stopped test machines and remove the image from the temporary cache.
+6. Quit Tarty. Verify `TART_HOME="$scratch/Library" tart list` is empty before removing the temporary directory printed above.
+
 ## Package restore
 
 [SwiftDepot](https://github.com/gabriel/swift-depot) restores the graph in `.build/swiftdepot` with a shared download cache in `~/Library/Caches/swiftdepot`. Set `SWIFTDEPOT_CACHE` to use a different cache. After an online build and test, try `SWIFTDEPOT_OFFLINE=1 mise build` with the same toolchain. `PROJECT_KIT_SWIFTDEPOT=0 mise build` uses Xcode’s package resolver directly.
@@ -43,7 +62,6 @@ After changing package requirements, run `mise resolve` and commit the updated X
 
 - The unsandboxed app executes the selected Tart binary as the current user. It passes arguments directly to Foundation’s `Process`. It never builds a shell command from a VM name or file path.
 - The library root is `TART_HOME` or `~/.tart`. Inventory comes from `tart list --format json`. Tarty reads hardware fields from local `config.json` files to avoid updating guest access times during refresh. Tart performs VM writes. Automatic cache pruning is disabled for Tarty commands.
-- To work in a scratch library, launch the binary with `TART_HOME="$(mktemp -d)" dist/Tarty.app/Contents/MacOS/Tarty`. Check **Settings → Tart** before making changes. Stop scratch guests before removing their library.
 - `~/Library/Application Support/<bundle identifier>/profiles.sqlite` stores per-machine startup options, SSH username overrides and folder paths. Profiles are keyed by library and directory identity. Defaults live in the bundle’s preferences. No passwords or registry tokens are stored by Tarty.
 - Activity tracks the current app session. Pending edits and transfers block quitting. Closing the app leaves running Tart processes independent. Tarty can find them again through the CLI, but it no longer knows which external sessions support suspension.
 

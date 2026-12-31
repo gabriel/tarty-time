@@ -14,3 +14,7 @@ Monitor the open PR for gabriel/tarty on codex/native-tart-manager through compl
 ## Delegated follow-up for CI
 
 I moved the test preference suites inside the temporary fixtures and appended this message to the prompt log. Please include my changes to Tests/WorkspaceTests.swift and the prompt log in your next CI fix push so the same run covers both. If you already pushed, leave those two files for me. Keep monitoring the latest head as requested.
+
+## Delegated follow-up after live verification
+
+Recheck gabriel/tarty PR #1 after the live-test documentation and PR description update. Monitor the latest head until all checks finish, fix any failures and push and monitor fixes if needed. Verify the final PR head and status. Do not merge or change repository settings. Clean up only your own task processes and report anything left running.
