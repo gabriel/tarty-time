@@ -85,15 +85,18 @@ final class Fixture {
     }
 
     init(machines: [Machine] = Fixture.samples, installed: Bool = true) async throws {
-        defaults = try XCTUnwrap(UserDefaults(suiteName: root.lastPathComponent))
         tart = SampleTart(root: root, inventory: machines, installed: installed)
         store = try ProfileStore(url: root.appending(path: "test.sqlite"), library: tart.library)
+        // An absolute suite path also keeps the empty plist left by macOS
+        // after removePersistentDomain inside the disposable fixture.
+        defaults = try XCTUnwrap(UserDefaults(suiteName: root.appending(path: "Preferences").path))
         workspace = try Workspace(client: tart, store: store, defaults: defaults)
         await workspace.refresh()
     }
 
     func clean() {
-        defaults.removePersistentDomain(forName: root.lastPathComponent)
+        defaults.removePersistentDomain(forName: root.appending(path: "Preferences").path)
+        defaults.synchronize()
         try? FileManager.default.removeItem(at: root)
     }
 }
