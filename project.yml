@@ -1,0 +1,96 @@
+name: Tarty
+options:
+  deploymentTarget:
+    macOS: "15.0"
+packages:
+  AppCore:
+    path: Core
+  SwiftSettingsUI:
+    url: https://github.com/gabriel/swift-settings-ui.git
+    exactVersion: 0.1.9
+  SwiftFormsUI:
+    url: https://github.com/gabriel/swift-forms-ui.git
+    revision: 5381551fcaeff3134faa511e9536d2283e6c6bd0
+  SwiftToast:
+    url: https://github.com/gabriel/swift-toast.git
+    exactVersion: 0.1.1
+  SwiftComponentCatalog:
+    url: https://github.com/gabriel/swift-component-catalog.git
+    revision: 2a28a5075c16930b8ae3e7ca8e1b8d62cd70ef3d
+  Fritz:
+    url: https://github.com/gabriel/fritz.git
+    revision: d2d887c2506e292580dbe852b8ee9018b77c51c5
+  SwiftUISnapshotTesting:
+    url: https://github.com/gabriel/swiftui-snapshot-testing
+    exactVersion: 0.1.14
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+targets:
+  Tarty:
+    type: application
+    platform: macOS
+    sources:
+      - App
+      - path: AppIcon.icon
+        buildPhase: resources
+    dependencies:
+      - package: AppCore
+      - package: SwiftSettingsUI
+        product: SettingsUI
+      - package: SwiftFormsUI
+        product: FormsUI
+      - package: SwiftToast
+        product: ToastUI
+      - package: SwiftComponentCatalog
+        product: FritzChatUI
+      - package: SwiftComponentCatalog
+        product: FritzUpdateUI
+      - package: Fritz
+        product: FritzState
+      - package: Fritz
+        product: FritzUpdates
+    settings:
+      base:
+        TARTY_BUNDLE_ID: dev.fritz.Tarty
+        TARTY_PRODUCT: Tarty
+        PRODUCT_NAME: $(TARTY_PRODUCT)
+        PRODUCT_BUNDLE_IDENTIFIER: $(TARTY_BUNDLE_ID)
+        PRODUCT_MODULE_NAME: TartyApp
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        # Ad hoc signatures have no Team ID for framework validation.
+        # The Developer ID packaging step enables the hardened runtime.
+        ENABLE_HARDENED_RUNTIME: NO
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_DEBUG_DYLIB: NO
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        Debug:
+          TARTY_BUNDLE_ID: dev.fritz.Tarty.debug
+  TartyTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests]
+    dependencies:
+      - target: Tarty
+      - package: SwiftUISnapshotTesting
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.fritz.Tarty.tests
+schemes:
+  Tarty:
+    build:
+      targets:
+        Tarty: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [TartyTests]
+      environmentVariables:
+        TARTY_SNAPSHOTS: "$(PROJECT_DIR)/dist/tarty-ui"

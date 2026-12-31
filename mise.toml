@@ -1,0 +1,90 @@
+[tools]
+python = "3.12.14"
+xcodegen = "2.46.0"
+
+[tools."http:project-kit"]
+version = "cf5b53247a56a43be65773fbf28865e3a8bb8041"
+url = "https://codeload.github.com/gabriel/project-kit/tar.gz/{{ version }}"
+checksum = "sha256:5bee2b4072f7ce97a8926273b29c8999ef17ff15738b11993e441e9b01ea619e"
+format = "tar.gz"
+strip_components = 1
+
+[env]
+PROJECT_KIT_ROOT = { value = "{{ tools['project-kit']?.path | default(value='') }}", tools = true }
+
+[tasks.setup]
+description = "Generate the Xcode project from project.yml"
+run = "xcodegen generate"
+
+[tasks.dev]
+description = "Open the generated project in Xcode"
+depends = ["setup"]
+run = "open Tarty.xcodeproj"
+
+[tasks.test]
+description = "Run the Core tests and hosted workspace tests without opening windows"
+depends = ["setup"]
+run = '''
+set -e
+python3 -B scripts/packages.py test
+python3 -B scripts/packages.py mac -quiet -configuration Debug \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/mac \
+  -parallel-testing-enabled NO -only-testing:TartyTests/WorkspaceTests CODE_SIGN_IDENTITY=- test
+'''
+
+[tasks.test-core]
+description = "Test Core without generating an Xcode project"
+run = "python3 -B scripts/packages.py test"
+
+[tasks.build]
+description = "Build the app without distribution credentials"
+depends = ["mac-build"]
+
+[tools."github:gabriel/swift-depot"]
+version = "0.2.3"
+checksum = "sha256:1f468558fb5eb79cfafc0d0633be544b940ab5825e5215d3f4e52b0edfe8dd3c"
+
+[tasks.resolve]
+description = "Resolve changed package requirements with SwiftPM and Xcode"
+depends = ["setup"]
+run = "python3 -B scripts/packages.py resolve"
+
+[tasks.mac-build]
+description = "Build the Mac app with an ad hoc signature"
+depends = ["setup"]
+run = '''
+set -e
+python3 -B scripts/packages.py mac -quiet -configuration Debug \
+  -destination 'generic/platform=macOS' -derivedDataPath .build/mac CODE_SIGN_IDENTITY=- build
+app=.build/mac/Build/Products/Debug/Tarty.app
+codesign --verify --deep --strict "$app"
+"$app/Contents/MacOS/Tarty" --version
+'''
+
+[tasks.beta]
+description = "Package a Mac beta, or publish with the configured release.toml workflow"
+depends = ["setup"]
+run = "bash scripts/beta.sh"
+
+[tasks.smoke]
+description = "Exercise the installed Tart CLI in an empty temporary library"
+env = { TARTY_SMOKE = "1" }
+run = "python3 -B scripts/packages.py test"
+
+[tasks.test-ui]
+description = "Run hosted macOS tests and render isolated sample windows"
+depends = ["setup"]
+run = '''
+python3 -B scripts/packages.py mac -quiet -configuration Debug \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/mac \
+  -parallel-testing-enabled NO CODE_SIGN_IDENTITY=- test
+'''
+
+[tasks.smoke-vm]
+description = "Start, suspend, resume and stop a temporary headless Linux VM"
+run = "bash scripts/smoke-vm.sh"
+
+[tasks.package]
+description = "Package a local, ad hoc signed Release build in dist/Tarty.app and dist/Tarty.zip"
+depends = ["setup"]
+run = "bash scripts/package.sh"
