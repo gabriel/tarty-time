@@ -1,0 +1,4 @@
+#!/bin/sh
+#MISE description="Prepare and verify a stable VERSION BUILD without publishing"
+set -eu
+exec "${PROJECT_KIT_ROOT:+$PROJECT_KIT_ROOT/}project-kit" release "$@"

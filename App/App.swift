@@ -98,7 +98,7 @@ struct TartyApp: App {
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     let testing = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-    let updater = AppUpdater(updateChannel: UserDefaults.standard.string(forKey: "updateChannel") == "beta" ? .beta : .release)
+    let updater = AppUpdater(updateChannel: UpdatePreferences.initialChannel())
     private(set) var workspace: Workspace?
     private(set) var failure: String?
 

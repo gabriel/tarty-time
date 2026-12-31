@@ -10,22 +10,20 @@ struct TartySettings: View {
     private enum Pane { case general, tart, shortcuts, updates }
     @State private var selection = Pane.general
     @AppStorage("appearance") private var appearance = AppAppearance.system
-    @AppStorage("updateChannel") private var channel = AppUpdateChannel.release.rawValue
+    @AppStorage(UpdatePreferences.key) private var channel = AppUpdateChannel.release.rawValue
     @Bindable var workspace: Workspace
     @ObservedObject var updater: AppUpdater
 
     private var panes: [SettingsPane<Pane>] {
-        var items = [
+        [
             SettingsPane("General", systemImage: "gearshape.fill", color: .gray, id: Pane.general,
                          keywords: ["Appearance", "Menu Bar", "Refresh", "Headless", "SSH"]),
             SettingsPane("Tart", systemImage: "terminal.fill", color: .indigo, id: Pane.tart,
                          keywords: ["Command Line", "Executable", "Library"]),
             SettingsPane("Shortcuts", systemImage: "keyboard.fill", color: .blue, id: Pane.shortcuts),
+            SettingsPane("Updates", systemImage: "arrow.down.circle.fill", color: .green, id: Pane.updates,
+                         keywords: ["Beta", "Release", "Version", "Automatic"]),
         ]
-        if updater.isConfigured {
-            items.append(SettingsPane("Updates", systemImage: "arrow.down.circle.fill", color: .green, id: Pane.updates))
-        }
-        return items
     }
 
     var body: some View {
@@ -128,10 +126,26 @@ struct TartySettings: View {
 
     private var updates: some View {
         SettingsForm {
-            Section("Updates") {
-                AppUpdateChannelPicker(selection: $channel, updater: updater, channels: [.release, .beta])
+            Section {
+                SettingsRow("Tarty", subtitle: "Version \(UpdatePreferences.version)") {
+                    Button("Check for Updates") { updater.checkForUpdates() }
+                        .disabled(!updater.canCheckForUpdates)
+                }
+                AppUpdateChannelPicker(selection: $channel, updater: updater, channels: UpdatePreferences.channels)
+                    .disabled(!updater.isConfigured)
                 AppUpdateChecksToggle(updater: updater)
-                Button("Check for Updates") { updater.checkForUpdates() }.disabled(!updater.canCheckForUpdates)
+            } header: {
+                Text("Updates")
+            } footer: {
+                if !updater.isConfigured {
+                    Text("Update checks are unavailable in this local build.")
+                } else if updater.startupState == .failed {
+                    Text("Tarty couldn’t start the updater. Reopen the app to try again.")
+                } else if channel == AppUpdateChannel.beta.rawValue {
+                    Text("You’ll receive beta versions and stable releases.")
+                } else {
+                    Text("You’ll receive stable releases only.")
+                }
             }
         }
     }

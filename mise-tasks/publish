@@ -1,0 +1,4 @@
+#!/bin/sh
+#MISE description="Publish a prepared VERSION BUILD from the tip of main"
+set -eu
+exec "${PROJECT_KIT_ROOT:+$PROJECT_KIT_ROOT/}project-kit" publish "$@"

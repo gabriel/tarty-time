@@ -96,6 +96,11 @@ import XCTest
         let window = host(settings, size: CGSize(width: 740, height: 530))
         defer { window.close() }
         try await capture(window, "settings")
+        let sidebar = try XCTUnwrap(findList(in: window.contentView))
+        XCTAssertGreaterThanOrEqual(sidebar.numberOfRows, 4)
+        sidebar.selectRowIndexes(IndexSet(integer: sidebar.numberOfRows - 1), byExtendingSelection: false)
+        try await capture(window, "updates")
+        XCTAssertNil(fixture.defaults.object(forKey: UpdatePreferences.key))
         try render(ConfigurationView(workspace: workspace, machine: vm, hardware: hardware),
                    size: CGSize(width: 550, height: 535), name: "configure")
         try render(NewMachineView(workspace: workspace), size: CGSize(width: 510, height: 450), name: "new")

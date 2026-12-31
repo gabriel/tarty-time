@@ -1,0 +1,4 @@
+#!/bin/sh
+#MISE description="Publish the next beta, or prepare VERSION BUILD without publishing"
+set -eu
+exec "${PROJECT_KIT_ROOT:+$PROJECT_KIT_ROOT/}project-kit" beta "$@"

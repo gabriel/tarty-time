@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#edf8ff"/>
+      <stop offset=".55" stop-color="#fff3ed"/>
+      <stop offset="1" stop-color="#ffd999"/>
+    </linearGradient>
+    <linearGradient id="hills" x2="1" y2=".3">
+      <stop stop-color="#ff745d"/>
+      <stop offset="1" stop-color="#ec3883"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2="1" y2=".1">
+      <stop stop-color="#484ed7"/>
+      <stop offset="1" stop-color="#8124b4"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" fill="url(#sky)"/>
+  <text x="320" y="66" text-anchor="middle" font-family="Helvetica Neue" font-size="22"
+        font-weight="bold" fill="#292b65">Drag Tarty to Applications</text>
+  <path d="M285 182h70m-17-17 17 17-17 17" fill="none" stroke="#654acb"
+        stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="320" cy="367" r="48" fill="#ffb461"/>
+  <path d="M0 345C92 307 171 327 267 366S526 361 640 296V420H0Z" fill="#ff8c68"/>
+  <path d="M0 300C136 318 210 398 349 389S523 325 640 337V420H0Z" fill="url(#hills)"/>
+  <path d="M0 387C147 395 304 402 423 360S549 300 640 286V420H0Z" fill="url(#ridge)"/>
+  <path d="M0 345C150 363 178 414 420 420H0Z" fill="#413297"/>
+</svg>

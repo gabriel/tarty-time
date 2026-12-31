@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   check:
-    uses: gabriel/project-kit/.github/workflows/runner-ci.yml@e8e24f196dd128d0e5a822582da66859dbd7959d
+    uses: gabriel/project-kit/.github/workflows/runner-ci.yml@0d2a78f261addf46d8d1c6d7e5332cb87affac3e
     with:
       repository: ${{ github.repository }}
       app: "Tarty"

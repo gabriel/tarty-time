@@ -3,9 +3,9 @@ python = "3.12.14"
 xcodegen = "2.46.0"
 
 [tools."http:project-kit"]
-version = "cf5b53247a56a43be65773fbf28865e3a8bb8041"
+version = "0d2a78f261addf46d8d1c6d7e5332cb87affac3e"
 url = "https://codeload.github.com/gabriel/project-kit/tar.gz/{{ version }}"
-checksum = "sha256:5bee2b4072f7ce97a8926273b29c8999ef17ff15738b11993e441e9b01ea619e"
+checksum = "sha256:3ff3bce0a04835e17a0fd0f8addb53b14bec61284b6014291a5c6848dd1c2f52"
 format = "tar.gz"
 strip_components = 1
 
@@ -29,7 +29,9 @@ set -e
 python3 -B scripts/packages.py test
 python3 -B scripts/packages.py mac -quiet -configuration Debug \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/mac \
-  -parallel-testing-enabled NO -only-testing:TartyTests/WorkspaceTests CODE_SIGN_IDENTITY=- test
+  -parallel-testing-enabled NO -only-testing:TartyTests/WorkspaceTests \
+  -only-testing:TartyTests/UpdatePreferencesTests CODE_SIGN_IDENTITY=- test
+node --test website/worker.test.js
 '''
 
 [tasks.test-core]
@@ -61,10 +63,10 @@ codesign --verify --deep --strict "$app"
 "$app/Contents/MacOS/Tarty" --version
 '''
 
-[tasks.beta]
-description = "Package a Mac beta, or publish with the configured release.toml workflow"
+[tasks.beta-local]
+description = "Package a separate ad hoc TartyBeta.zip without updates or publishing"
 depends = ["setup"]
-run = "bash scripts/beta.sh"
+run = "bash scripts/package.sh beta"
 
 [tasks.smoke]
 description = "Exercise the installed Tart CLI in an empty temporary library"
