@@ -100,17 +100,18 @@ struct TartyTimeSettings: View {
         SettingsForm {
             Section {
                 SettingsRow("Tart", subtitle: workspace.version.isEmpty ? "Version unavailable" : "Version \(workspace.version)") {
-                    Button("Choose…") { workspace.chooseTart() }
+                    FritzButton("Choose") { workspace.chooseTart() }
                         .disabled(!workspace.canChangeExecutable)
                 }
                 if let url = workspace.client.executable {
                     Text(url.path).textSelection(.enabled).font(.system(.callout, design: .monospaced))
                 }
                 if !workspace.customPath.isEmpty {
-                    Button("Use Automatic Detection") { workspace.setExecutable("") }
+                    FritzButton("Use Automatic Detection") { workspace.setExecutable("") }
                         .disabled(!workspace.canChangeExecutable)
                 }
                 Link("Tart Documentation", destination: URL(string: "https://tart.run/quick-start/")!)
+                    .buttonStyle(.link)
             } header: {
                 Text("Command Line")
             } footer: {
@@ -118,7 +119,7 @@ struct TartyTimeSettings: View {
             }
             Section {
                 SettingsRow("Tart home", subtitle: "\(workspace.client.library.home.path)") {
-                    Button("Show in Finder") { NSWorkspace.shared.open(workspace.client.library.home) }
+                    FritzButton("Show in Finder") { NSWorkspace.shared.open(workspace.client.library.home) }
                 }
             } header: {
                 Text("Library")
@@ -151,7 +152,7 @@ struct TartyTimeSettings: View {
         SettingsForm {
             Section {
                 SettingsRow("TartyTime", subtitle: "Version \(UpdatePreferences.version)") {
-                    Button("Check for Updates") { updater.checkForUpdates() }
+                    FritzButton("Check for Updates") { updater.checkForUpdates() }
                         .disabled(!updater.canCheckForUpdates)
                 }
                 AppUpdateChannelPicker(selection: $channel, updater: updater, channels: UpdatePreferences.channels)

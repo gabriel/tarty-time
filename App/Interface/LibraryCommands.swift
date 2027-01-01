@@ -9,10 +9,10 @@ struct LibraryCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Virtual Machine…") { present(.new) }
+            Button("New Virtual Machine") { present(.new) }
                 .keyboardShortcut("n")
                 .disabled(!workspace.available || workspace.sheet != nil)
-            Button("Open Archive or Installer…") {
+            Button("Open Archive or Installer") {
                 openWindow(id: "library")
                 let panel = NSOpenPanel()
                 panel.title = "Open a Tart Archive, macOS Restore Image or Linux Installer"
@@ -21,7 +21,7 @@ struct LibraryCommands: Commands {
             }
             .keyboardShortcut("o")
             .disabled(!workspace.available || workspace.sheet != nil)
-            Button("Pull OCI Image…") { present(.pull) }
+            Button("Pull OCI Image") { present(.pull) }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
                 .disabled(!workspace.available || workspace.sheet != nil)
         }
@@ -71,36 +71,36 @@ struct MachineMenu: View {
             }
             .keyboardShortcut(.return, modifiers: [.command, .shift])
             if machine.hardware?.system == "Linux" {
-                Button(machine.state == .suspended ? "Resume with ISO…" : "Start with ISO…", systemImage: "opticaldisc") { workspace.startInstaller(machine) }
+                Button(machine.state == .suspended ? "Resume with ISO" : "Start with ISO", systemImage: "opticaldisc") { workspace.startInstaller(machine) }
             }
         } else if machine.isRunning {
             if workspace.canSuspend(machine) {
                 Button("Suspend", systemImage: "pause") { workspace.perform(.suspend(machine)) }
             }
-            Button("Stop…", systemImage: "stop.fill") { workspace.confirmation = .stop(machine) }
+            Button("Stop", systemImage: "stop.fill") { workspace.confirmation = .stop(machine) }
         }
         if machine.isLocal {
-            Button("Configure…", systemImage: "slider.horizontal.3") { workspace.sheet = .configure(machine) }
+            Button("Configure", systemImage: "slider.horizontal.3") { workspace.sheet = .configure(machine) }
                 .keyboardShortcut("i")
                 .disabled(!machine.canEdit)
             Divider()
-            Button("Rename…", systemImage: "pencil") { workspace.sheet = .rename(machine) }
+            Button("Rename", systemImage: "pencil") { workspace.sheet = .rename(machine) }
                 .disabled(machine.state != .stopped)
-            Button("Duplicate…", systemImage: "plus.square.on.square") { workspace.sheet = .clone(machine) }
+            Button("Duplicate", systemImage: "plus.square.on.square") { workspace.sheet = .clone(machine) }
                 .keyboardShortcut("d")
                 .disabled(machine.state != .stopped)
-            Button("Export…", systemImage: "square.and.arrow.up") { workspace.export(machine) }
+            Button("Export", systemImage: "square.and.arrow.up") { workspace.export(machine) }
                 .disabled(machine.state != .stopped)
             Button("Show in Finder", systemImage: "folder") { workspace.reveal(machine) }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
         } else {
-            Button("Create Virtual Machine…", systemImage: "plus.rectangle.on.rectangle") {
+            Button("Create Virtual Machine", systemImage: "plus.rectangle.on.rectangle") {
                 workspace.sheet = .clone(machine)
             }
             Button("Copy Image Reference", systemImage: "doc.on.doc") { workspace.copy(machine.name) }
         }
         Divider()
-        Button(machine.isLocal ? "Delete…" : "Remove from Cache…", systemImage: "trash", role: .destructive) {
+        Button(machine.isLocal ? "Delete" : "Remove from Cache", systemImage: "trash", role: .destructive) {
             workspace.confirmation = .remove(machine)
         }
         .keyboardShortcut(.delete)

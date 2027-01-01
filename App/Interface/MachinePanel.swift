@@ -1,4 +1,5 @@
 import AppCore
+import FritzChatUI
 import SwiftUI
 
 struct MenuBarInventory {
@@ -25,43 +26,45 @@ struct MachinePanel: View {
     var body: some View {
         let inventory = MenuBarInventory(workspace.machines)
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                if workspace.client.executable == nil {
-                    Label("Set Up Tart", systemImage: "desktopcomputer")
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    if workspace.client.executable == nil {
+                        Label("Set Up Tart", systemImage: "desktopcomputer")
+                    } else if workspace.libraryError != nil {
+                        Label("Can’t Read Library", systemImage: "exclamationmark.triangle")
+                    } else if !workspace.loaded {
+                        Text("Opening Library…")
+                    } else if inventory.count == 0 {
+                        Text("No Local Machines")
+                    } else {
+                        Text("\(inventory.running.count) of \(inventory.count) running")
+                            .monospacedDigit()
+                            .accessibilityLabel("\(inventory.running.count) of \(inventory.count) virtual machines running")
+                    }
+                    Spacer()
+                    if workspace.refreshing {
+                        ProgressView("Refreshing Library").labelsHidden().controlSize(.small)
+                    } else if workspace.client.executable != nil {
+                        FritzIconButton("Refresh Library", systemImage: "arrow.clockwise") { workspace.reload() }
+                    }
+                }
+                .font(.headline)
+                if workspace.available && inventory.count > 0 {
+                    machineList(inventory)
+                } else if workspace.client.executable == nil {
+                    Text("Open the library to install Tart or choose an existing copy.").foregroundStyle(.secondary)
                 } else if workspace.libraryError != nil {
-                    Label("Can’t Read Library", systemImage: "exclamationmark.triangle")
-                } else if !workspace.loaded {
-                    Text("Opening Library…")
-                } else if inventory.count == 0 {
-                    Text("No Local Machines")
-                } else {
-                    Text("\(inventory.running.count) of \(inventory.count) running")
-                        .monospacedDigit()
-                        .accessibilityLabel("\(inventory.running.count) of \(inventory.count) virtual machines running")
-                }
-                Spacer()
-                if workspace.refreshing {
-                    ProgressView("Refreshing Library").labelsHidden().controlSize(.small)
-                } else if workspace.client.executable != nil {
-                    Button("Refresh Library", systemImage: "arrow.clockwise") { workspace.reload() }
-                        .labelStyle(.iconOnly)
-                        .help("Refresh Library")
+                    Text("Try refreshing or open the library for details.").foregroundStyle(.secondary)
+                } else if workspace.available {
+                    Text("Create or import a virtual machine in the library.").foregroundStyle(.secondary)
                 }
             }
-            .font(.headline)
-            if workspace.available && inventory.count > 0 {
-                machineList(inventory)
-            } else if workspace.client.executable == nil {
-                Text("Open the library to install Tart or choose an existing copy.").foregroundStyle(.secondary)
-            } else if workspace.libraryError != nil {
-                Text("Try refreshing or open the library for details.").foregroundStyle(.secondary)
-            } else if workspace.available {
-                Text("Create or import a virtual machine in the library.").foregroundStyle(.secondary)
-            }
+            .padding(.horizontal, 16)
             Divider()
             footer
+                .padding(.horizontal, 16)
         }
-        .padding(16)
+        .padding(.vertical, 16)
         .frame(width: 356)
     }
 
@@ -100,9 +103,10 @@ struct MachinePanel: View {
             .accessibilityHint("Show in Library")
             .help("Show \(machine.name) in Library")
             .disabled(libraryBlocked)
-            controls(machine)
+            HStack(spacing: 8) { controls(machine) }
                 .controlSize(.small)
                 .fixedSize()
+                .modifier(FritzGlassControlGroup())
         }
     }
 
@@ -111,29 +115,38 @@ struct MachinePanel: View {
             ProgressView().controlSize(.small)
                 .accessibilityLabel(workspace.pendingActivity(for: machine)?.title ?? "Saving…")
         } else if machine.canStart {
-            StartMachineMenu(workspace: workspace, machine: machine, compact: true)
+            let start = StartMachineMenu(workspace: workspace, machine: machine, compact: true)
+            if #available(macOS 26, *) {
+                start.menuStyle(.borderlessButton)
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 6)
+                    .frame(minHeight: 24)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+            } else {
+                start
+            }
         } else if machine.isRunning {
             if workspace.canSuspend(machine) {
-                Button("Suspend", systemImage: "pause.fill") { workspace.perform(.suspend(machine)) }
-                    .labelStyle(.iconOnly)
-                    .accessibilityLabel("Suspend \(machine.name)")
-                    .help("Suspend \(machine.name)")
+                FritzIconButton("Suspend \(machine.name)", systemImage: "pause.fill") {
+                    workspace.perform(.suspend(machine))
+                }
             }
-            Button("Stop…") {
+            FritzButton("Stop") {
                 workspace.select(machine.id)
                 showLibrary()
                 workspace.confirmation = .stop(machine)
             }
             .disabled(libraryBlocked)
-            .accessibilityLabel("Stop \(machine.name)…")
+            .accessibilityLabel("Stop \(machine.name)")
             .help("Stop \(machine.name)")
         }
     }
 
     private var footer: some View {
         HStack {
-            Button("Open Library", action: showLibrary)
-            Button {
+            FritzButton("Open Library", isPrimary: true, action: showLibrary)
+                .tint(.blue)
+            FritzButton {
                 showLibrary()
                 workspace.showActivity = true
             } label: {
@@ -146,17 +159,13 @@ struct MachinePanel: View {
             }
             .disabled(libraryBlocked)
             Spacer()
-            Menu {
-                SettingsLink { Label("Settings…", systemImage: "gearshape") }
+            FritzIconMenu("Settings and Quit", systemImage: "gearshape") {
+                SettingsLink { Label("Settings", systemImage: "gearshape") }
                 Divider()
                 Button("Quit TartyTime") { NSApp.terminate(nil) }
-            } label: {
-                Label("More Actions", systemImage: "gearshape")
             }
-            .labelStyle(.iconOnly)
-            .menuIndicator(.hidden)
-            .help("Settings and Quit")
         }
+        .modifier(FritzGlassControlGroup())
     }
 
     private func showLibrary() {

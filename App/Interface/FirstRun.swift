@@ -15,8 +15,8 @@ struct EmptyLibrary: View {
             }
             .frame(maxWidth: 344)
             HStack {
-                Button("Pull Image…") { workspace.sheet = .pull }
-                Button("New Virtual Machine…", systemImage: "plus") { workspace.sheet = .new }
+                Button("Pull Image") { workspace.sheet = .pull }
+                Button("New Virtual Machine", systemImage: "plus") { workspace.sheet = .new }
                     .buttonStyle(.borderedProminent)
             }
             .controlSize(.large)
@@ -57,10 +57,10 @@ struct MissingTart: View {
                 Text(status).font(.callout).lineLimit(2).truncationMode(.middle)
             } else {
                 HStack {
-                    Button("Choose Tart…") { workspace.chooseTart() }
+                    Button("Choose Tart") { workspace.chooseTart() }
                     Button("Check Again") { workspace.setExecutable(workspace.customPath) }
                     if workspace.homebrew != nil, workspace.customPath.isEmpty {
-                        Button("Install Tart…") { confirmInstall = true }
+                        Button("Install Tart") { confirmInstall = true }
                             .buttonStyle(.borderedProminent)
                     }
                 }

@@ -100,10 +100,10 @@ struct MachineDetail: View {
             } else if machine.canStart {
                 StartMachineMenu(workspace: workspace, machine: machine)
                     .buttonStyle(.borderedProminent)
-                Button("Configure…") { workspace.sheet = .configure(machine) }
+                Button("Configure") { workspace.sheet = .configure(machine) }
                     .disabled(!machine.canEdit)
             } else if machine.isRunning {
-                Button("Stop…", systemImage: "stop.fill") { workspace.confirmation = .stop(machine) }
+                Button("Stop", systemImage: "stop.fill") { workspace.confirmation = .stop(machine) }
                 if workspace.canSuspend(machine) {
                     Button("Suspend", systemImage: "pause.fill") { workspace.perform(.suspend(machine)) }
                 }
@@ -126,12 +126,16 @@ struct StartMachineMenu: View {
             Button("Headless", systemImage: "terminal") { workspace.start(machine, mode: .headless) }
             if !compact, machine.hardware?.system == "Linux" {
                 Divider()
-                Button("With ISO…", systemImage: "opticaldisc") { workspace.startInstaller(machine) }
+                Button("With ISO", systemImage: "opticaldisc") { workspace.startInstaller(machine) }
             }
         } label: {
-            Label(headless && !compact ? "\(action) Headless" : action,
-                  systemImage: headless && compact ? "terminal" : "play.fill")
-                .frame(minWidth: compact ? nil : 65)
+            if compact {
+                if headless { Label(action, systemImage: "terminal") }
+                else { Text(action) }
+            } else {
+                Label(headless ? "\(action) Headless" : action, systemImage: "play.fill")
+                    .frame(minWidth: 65)
+            }
         } primaryAction: {
             workspace.start(machine)
         }
@@ -154,7 +158,7 @@ struct ImageDetail: View {
                 .accessibilityHidden(true)
             Text(image.title).font(.title.bold()).textSelection(.enabled).multilineTextAlignment(.center)
             Text("Cached OCI Image").foregroundStyle(.secondary)
-            Button("Create Virtual Machine…", systemImage: "plus.rectangle.on.rectangle") {
+            Button("Create Virtual Machine", systemImage: "plus.rectangle.on.rectangle") {
                 workspace.sheet = .clone(machine)
             }
             .controlSize(.large).buttonStyle(.borderedProminent)

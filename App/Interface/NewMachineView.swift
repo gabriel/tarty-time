@@ -190,7 +190,7 @@ struct NewMachineView: View {
                 Button("Clear", systemImage: "xmark.circle.fill") { selection.wrappedValue = nil }
                     .labelStyle(.iconOnly).buttonStyle(.plain)
             }
-            Button("Choose…") {
+            Button("Choose") {
                 let panel = NSOpenPanel()
                 panel.allowedContentTypes = [UTType(filenameExtension: type) ?? .data]
                 guard panel.runModal() == .OK, let url = panel.url else { return }

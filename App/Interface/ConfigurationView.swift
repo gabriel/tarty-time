@@ -164,7 +164,7 @@ struct ConfigurationView: View {
                 }
             }
             FormRow(options.shares.isEmpty ? "No folders shared" : "Share another folder") {
-                Button("Add Folder…", systemImage: "plus") { addFolders() }
+                Button("Add Folder", systemImage: "plus") { addFolders() }
             }
         } header: {
             Text("Shared Folders")

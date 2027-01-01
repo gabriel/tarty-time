@@ -126,8 +126,8 @@ struct LibraryView: View {
                 ActivityView(workspace: workspace)
             }
             Menu {
-                Button("New Virtual Machine…", systemImage: "desktopcomputer") { workspace.sheet = .new }
-                Button("Pull OCI Image…", systemImage: "arrow.down.circle") { workspace.sheet = .pull }
+                Button("New Virtual Machine", systemImage: "desktopcomputer") { workspace.sheet = .new }
+                Button("Pull OCI Image", systemImage: "arrow.down.circle") { workspace.sheet = .pull }
             } label: {
                 Label("New", systemImage: "plus")
             } primaryAction: {
@@ -243,6 +243,8 @@ struct MachineLabel: View {
                     Text(machine.isLocal ? machine.state.title : ImageReference(machine.name).version)
                     if showHardware, let hardware = machine.hardware {
                         Text("· \(hardware.processorDescription) · \(hardware.memoryDescription)")
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)

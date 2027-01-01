@@ -105,6 +105,8 @@ import XCTest
         window.setContentSize(CGSize(width: 660, height: 420))
         try await capture(window, "menu-bar-settings")
         window.setContentSize(CGSize(width: 740, height: 530))
+        sidebar.selectRowIndexes(IndexSet(integer: sidebar.selectedRow + 1), byExtendingSelection: false)
+        try await capture(window, "tart-settings")
         sidebar.selectRowIndexes(IndexSet(integer: sidebar.numberOfRows - 1), byExtendingSelection: false)
         try await capture(window, "updates")
         XCTAssertNil(fixture.defaults.object(forKey: UpdatePreferences.key))
@@ -116,37 +118,48 @@ import XCTest
         try render(MissingTart(workspace: unavailable.workspace), size: CGSize(width: 760, height: 550), name: "setup")
     }
 
+    private final class Panel: NSPanel {
+        override var canBecomeKey: Bool { true }
+    }
+
     func testMachinePanel() async throws {
         let fixture = try await Fixture()
         defer { fixture.clean() }
         let workspace = fixture.workspace
-        func snapshot(_ name: String, dark: Bool = false) throws -> CGFloat {
-            let view = MachinePanel(workspace: workspace)
-                .background(.background)
-                .environment(\.colorScheme, dark ? .dark : .light)
-            let size = NSHostingController(rootView: view).sizeThatFits(in: CGSize(width: 356, height: 1000))
+        func snapshot(_ name: String, dark: Bool = false) async throws -> CGFloat {
+            let host = NSHostingController(rootView: MachinePanel(workspace: workspace))
+            let size = host.sizeThatFits(in: CGSize(width: 356, height: 1000))
             XCTAssertEqual(size.width, 356)
             XCTAssertLessThan(size.height, 480)
-            try render(view, size: size, name: name)
+            // Liquid Glass needs a live window for the system to composite the controls.
+            let panel = Panel(contentRect: NSRect(origin: .zero, size: size),
+                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            defer { panel.close() }
+            panel.isReleasedWhenClosed = false
+            panel.contentViewController = host
+            panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            panel.center()
+            panel.makeKeyAndOrderFront(nil)
+            try await capture(panel, name)
             return size.height
         }
-        let expanded = try snapshot("menu-bar")
+        let expanded = try await snapshot("menu-bar")
         workspace.expandStoppedMachines = false
         workspace.showMenuBarHardware = true
-        let collapsed = try snapshot("menu-bar-dark", dark: true)
+        let collapsed = try await snapshot("menu-bar-dark", dark: true)
         XCTAssertLessThan(collapsed, expanded)
         workspace.expandStoppedMachines = true
         workspace.defaultMode = .headless
         await fixture.tart.setMachines((1...30).map { Fixture.local("Long virtual machine name for testing \($0)") })
         await workspace.refresh()
-        _ = try snapshot("menu-bar-long")
+        _ = try await snapshot("menu-bar-long")
         await fixture.tart.failRefresh(TartError("Unavailable"))
         await workspace.refresh()
-        _ = try snapshot("menu-bar-error")
+        _ = try await snapshot("menu-bar-error")
         await fixture.tart.failRefresh(nil)
         await fixture.tart.setMachines([])
         await workspace.refresh()
-        _ = try snapshot("menu-bar-empty")
+        _ = try await snapshot("menu-bar-empty")
         let actions = await fixture.tart.executed
         XCTAssertEqual(actions, [.version])
     }
