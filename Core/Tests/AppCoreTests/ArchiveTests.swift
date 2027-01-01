@@ -24,6 +24,10 @@ struct ArchiveTests {
         let script = """
         #!/bin/sh
         set -eu
+        if [ "$1" = --version ]; then
+            echo 2.43.0
+            exit 0
+        fi
         test "$1" = export
         test "$2" = --
         printf partial > "$4"
