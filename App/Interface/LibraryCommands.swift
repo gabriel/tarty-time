@@ -33,12 +33,13 @@ struct LibraryCommands: Commands {
             }
             Button("Refresh Library") { workspace.reload() }
                 .keyboardShortcut("r")
-                .disabled(workspace.refreshing)
+                .disabled(workspace.client.executable == nil || workspace.refreshing)
             Button("Show Activity") {
                 openWindow(id: "library")
                 workspace.showActivity = true
             }
             .keyboardShortcut("0", modifiers: [.command, .option])
+            .disabled(workspace.client.executable == nil)
         }
         CommandGroup(replacing: .help) {
             Link("TartyTime Help", destination: URL(string: "https://tartytime.gabrielh-612.workers.dev/#start")!)
