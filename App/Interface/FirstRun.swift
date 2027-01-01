@@ -58,12 +58,7 @@ struct MissingTart: View {
             } else {
                 HStack {
                     Button("Choose Tart…") { workspace.chooseTart() }
-                    Button("Check Again") {
-                        workspace.setExecutable(workspace.customPath)
-                        if workspace.client.executable == nil {
-                            workspace.notify("Tart is still unavailable. Install Tart or choose an existing copy.")
-                        }
-                    }
+                    Button("Check Again") { workspace.setExecutable(workspace.customPath) }
                     if workspace.homebrew != nil, workspace.customPath.isEmpty {
                         Button("Install Tart…") { confirmInstall = true }
                             .buttonStyle(.borderedProminent)

@@ -180,6 +180,9 @@ final class Workspace {
         loaded = false
         libraryError = nil
         machines = []
+        if client.executable == nil {
+            notify("Tart is still unavailable. Install Tart or choose an existing copy.")
+        }
         reload()
     }
 

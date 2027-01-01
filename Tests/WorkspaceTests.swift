@@ -130,6 +130,18 @@ final class Fixture {
         XCTAssertNil(workspace.installer(for: suspended))
     }
 
+    func testCheckingAnUnavailableTartPathExplainsHowToRecover() async throws {
+        let fixture = try await Fixture(machines: [], installed: false)
+        defer { fixture.clean() }
+        let workspace = fixture.workspace
+        let path = fixture.root.appending(path: "missing/tart").path
+        workspace.setExecutable(path)
+        XCTAssertFalse(workspace.available)
+        XCTAssertNil(workspace.client.executable)
+        XCTAssertEqual(workspace.customPath, path)
+        XCTAssertTrue(workspace.toasts.pending.contains { $0.message.contains("choose an existing copy") })
+    }
+
     func testOpenRequiresOneLocalFileAndNeverRunsWithoutConfirmation() async throws {
         let fixture = try await Fixture()
         defer { fixture.clean() }
