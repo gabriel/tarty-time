@@ -55,11 +55,13 @@ struct LibraryCommands: Commands {
 
 extension FocusedValues {
     @Entry var activeLibrary: Workspace?
+    @Entry var librarySearchFocused: Bool?
 }
 
 struct MachineMenu: View {
     let workspace: Workspace
     let machine: Machine
+    @FocusedValue(\.librarySearchFocused) private var searchFocused
 
     var body: some View {
         if machine.canStart {
@@ -104,7 +106,8 @@ struct MachineMenu: View {
         Button(machine.isLocal ? "Delete…" : "Remove from Cache…", systemImage: "trash", role: .destructive) {
             workspace.confirmation = .remove(machine)
         }
-        .keyboardShortcut(.delete)
+        // Let the search field handle Command-Delete as a text edit.
+        .keyboardShortcut(searchFocused == true ? nil : KeyboardShortcut(.delete))
         .disabled(!machine.canRemove)
     }
 }

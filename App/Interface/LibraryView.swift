@@ -158,6 +158,7 @@ private struct RefreshPolicy: Equatable {
 
 private struct LibrarySidebar: View {
     @Bindable var workspace: Workspace
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         let machines = workspace.visible.filter(\.isLocal)
@@ -181,6 +182,8 @@ private struct LibrarySidebar: View {
             }
         }
         .searchable(text: $workspace.query, placement: .sidebar, prompt: "Search Library")
+        .searchFocused($searchFocused)
+        .focusedSceneValue(\.librarySearchFocused, searchFocused)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let transfer = workspace.activities.first(where: { $0.isTransfer && $0.isPending }) {
                 Button { workspace.showActivity = true } label: {
