@@ -1,5 +1,6 @@
 import AppCore
 import Foundation
+import SwiftUI
 import XCTest
 @testable import TartyTimeApp
 
@@ -103,6 +104,27 @@ final class Fixture {
 }
 
 @MainActor final class WorkspaceTests: XCTestCase {
+    func testShareEditsFollowTheFolderAcrossRemovalAndIgnoreLateWrites() {
+        let first = SharedFolder(url: URL(filePath: "/first"))
+        let second = SharedFolder(url: URL(filePath: "/second"))
+        var folders = [first, second]
+        let shares = Binding(get: { folders }, set: { folders = $0 })
+        let firstFields = shares.binding(for: first)
+        let secondFields = shares.binding(for: second)
+        firstFields.name.wrappedValue = "invalid:name"
+        XCTAssertEqual(folders.first?.name, "invalid:name")
+        folders.removeFirst()
+        firstFields.name.wrappedValue = "late edit"
+        firstFields.readOnly.wrappedValue = false
+        XCTAssertEqual(folders, [second])
+        secondFields.name.wrappedValue = "Renamed"
+        XCTAssertEqual(folders.first?.name, "Renamed")
+        folders.removeAll()
+        XCTAssertEqual(secondFields.wrappedValue.id, second.id)
+        secondFields.name.wrappedValue = "Another late edit"
+        XCTAssertTrue(folders.isEmpty)
+    }
+
     func testResumeReattachesInstallerOnlyForTheSameSession() async throws {
         let vm = Fixture.local("Boot Linux", linux: true)
         let fixture = try await Fixture(machines: [vm])

@@ -147,11 +147,12 @@ struct ConfigurationView: View {
 
     @ViewBuilder private var sharing: some View {
         Section {
-            ForEach($options.shares) { $share in
+            ForEach(options.shares) { share in
+                let fields = $options.shares.binding(for: share)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        TextField("Mount name", text: $share.name).textFieldStyle(.roundedBorder).accessibilityLabel("Mount name")
-                        Toggle("Read only", isOn: $share.readOnly).controlSize(.small).fixedSize()
+                        TextField("Mount name", text: fields.name).textFieldStyle(.roundedBorder).accessibilityLabel("Mount name")
+                        Toggle("Read only", isOn: fields.readOnly).controlSize(.small).fixedSize()
                         Button("Remove Folder", systemImage: "minus.circle") {
                             options.shares.removeAll { $0.id == share.id }
                         }
@@ -197,5 +198,19 @@ struct ConfigurationView: View {
                 workspace.sheet = nil
             } catch { saveError = error.localizedDescription }
         }
+    }
+}
+
+extension Binding where Value == [SharedFolder] {
+    /// A focused text field can finish editing after its row disappears.
+    /// Resolve by folder identity so it can't index past the end or edit a neighbour.
+    func binding(for folder: SharedFolder) -> Binding<SharedFolder> {
+        Binding<SharedFolder>(
+            get: { wrappedValue.first { $0.id == folder.id } ?? folder },
+            set: { change in
+                guard let index = wrappedValue.firstIndex(where: { $0.id == folder.id }) else { return }
+                wrappedValue[index] = change
+            }
+        )
     }
 }
