@@ -43,14 +43,7 @@ struct ConfigurationView: View {
         proposed != machine.hardware || Int(disk) != machine.diskGB || options != workspace.options(for: machine)
     }
 
-    private var maxMemory: Int {
-        max(hardware.memoryMB, Int(ProcessInfo.processInfo.physicalMemory / 1_048_576))
-    }
-
     private var validation: String? {
-        guard (1...maxMemory).contains(proposed.memoryMB) else {
-            return "Enter a memory size between 1 and \(maxMemory) MB."
-        }
         do {
             try options.validate()
             _ = try TartCommand.configure(machine, hardware: proposed, diskGB: Int(disk)).arguments()
@@ -99,7 +92,7 @@ struct ConfigurationView: View {
         Section("Resources") {
             FormStepper("CPU cores", value: $hardware.cores, in: 1...max(hardware.cores, ProcessInfo.processInfo.processorCount))
             FormRow("Memory") {
-                NumberControl(label: "Memory in MB", text: $memory, range: 1...maxMemory, step: 512, unit: "MB")
+                NumberControl(label: "Memory in MB", text: $memory, range: Validation.memoryRangeMB, step: 512, unit: "MB")
             }
             if let current = machine.diskGB {
                 FormRow("Disk capacity", subtitle: "Capacity can only increase.") {
@@ -136,7 +129,11 @@ struct ConfigurationView: View {
             FormToggle("Enable suspension", subtitle: "Tart disables some devices to allow saving a running session.",
                        isOn: $options.suspendable)
             FormToggle("Share clipboard", isOn: $options.clipboard)
-            FormToggle("Play guest audio", isOn: $options.audio).disabled(options.suspendable)
+            FormToggle("Play guest audio", isOn: Binding(
+                get: { options.playsAudio },
+                set: { options.audio = $0 }
+            ))
+            .disabled(options.suspendable)
         } header: {
             Text("Devices")
         }

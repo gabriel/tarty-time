@@ -131,8 +131,9 @@ extension Workspace {
 
     func export(_ machine: Machine) {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = machine.name + ".tvm"
         panel.allowedContentTypes = [UTType(filenameExtension: "tvm") ?? .data]
+        panel.isExtensionHidden = false
+        panel.nameFieldStringValue = machine.name + ".tvm"
         panel.prompt = "Export"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         perform(.exportArchive(machine, to: url))

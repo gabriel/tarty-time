@@ -81,6 +81,45 @@ struct CommandTests {
                 == ["set", "--memory", "4096", "--display-refit", "--disk-size", "80", "--", vm().name])
     }
 
+    @Test func rejectsMemoryOutsideTheVirtualizationLimits() throws {
+        for size in [0, 1, Int.max] {
+            var proposed = hardware
+            proposed.memoryMB = size
+            #expect(throws: TartError.self) {
+                try TartCommand.configure(vm(), hardware: proposed, diskGB: 60).arguments()
+            }
+        }
+    }
+
+    @Test func suspensionDisablesAudioWithoutChangingThePreference() throws {
+        var options = RunOptions()
+        options.suspendable = true
+        #expect(!options.playsAudio)
+        #expect(try options.arguments() == ["--no-audio", "--suspendable"])
+        options.suspendable = false
+        #expect(options.playsAudio)
+        #expect(try options.arguments().isEmpty)
+    }
+
+    @Test func requiresRegularLocalArchiveAndRestoreFiles() throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let archive = root.appending(path: "Guest.TVM")
+        let restore = root.appending(path: "macOS.IPSW")
+        let commands: [TartCommand] = [
+            .importArchive(archive, name: "Guest"),
+            .create("Mac", installer: .macOS(ipsw: restore), diskGB: 50),
+        ]
+        for url in [archive, restore] { try Data().write(to: url) }
+        for command in commands { _ = try command.arguments() }
+        for url in [archive, restore] {
+            try FileManager.default.removeItem(at: url)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        }
+        for command in commands { #expect(throws: TartError.self) { try command.arguments() } }
+    }
+
     @Test func sshUsesOnlyAddressesAndUsernames() throws {
         let target = try #require(SSHConnection(address: "192.0.2.11", user: "dev-one"))
         #expect(target.command == "ssh dev-one@192.0.2.11")

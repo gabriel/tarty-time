@@ -112,8 +112,9 @@ public enum TartCommand: Equatable, Sendable {
                 args += ["--cpu", String(hardware.cores)]
             }
             if current.memoryMB != hardware.memoryMB {
-                guard (1...Int.max / 1_048_576).contains(hardware.memoryMB) else {
-                    throw TartError("Enter a valid memory size in MB.")
+                let range = Validation.memoryRangeMB
+                guard range.contains(hardware.memoryMB) else {
+                    throw TartError("Enter a memory size between \(range.lowerBound) and \(range.upperBound) MB.")
                 }
                 args += ["--memory", String(hardware.memoryMB)]
             }

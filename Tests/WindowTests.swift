@@ -58,11 +58,12 @@ import XCTest
         try await Task.sleep(for: .milliseconds(220))
         let selected = try XCTUnwrap(workspace.selected)
         let iso = fixture.root.appending(path: "Linux Installer.iso")
-        try Data().write(to: iso)
+        let ipsw = fixture.root.appending(path: "Mac Restore.ipsw")
+        let archive = fixture.root.appending(path: "Imported VM.tvm")
+        for file in [iso, ipsw, archive] { try Data().write(to: file) }
         let items: [(LibrarySheet, String)] = [
             (.new, "new-sheet"), (.configure(selected), "hardware-sheet"), (.file(iso), "linux-sheet"),
-            (.file(fixture.root.appending(path: "Mac Restore.ipsw")), "mac-sheet"),
-            (.file(fixture.root.appending(path: "Imported VM.tvm")), "import-sheet"),
+            (.file(ipsw), "mac-sheet"), (.file(archive), "import-sheet"),
             (.pull, "pull-sheet"),
         ]
         for (item, name) in items {
