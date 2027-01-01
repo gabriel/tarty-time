@@ -1,0 +1,171 @@
+import AppCore
+import ScreenCaptureKit
+import SwiftUI
+import SwiftUISnapshotTesting
+import XCTest
+@testable import TartyApp
+
+@MainActor final class WindowTests: XCTestCase {
+    func testLibraryWindow() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.clean() }
+        let workspace = fixture.workspace
+        let view = LibraryView(workspace: workspace, automaticRefresh: false).defaultAppStorage(fixture.defaults)
+        let window = host(view, size: CGSize(width: 980, height: 720))
+        defer { window.close() }
+        try await capture(window, "library")
+        XCTAssertNotNil(window.toolbar)
+        XCTAssertEqual(workspace.selected?.name, "macOS Tahoe")
+        let list = try XCTUnwrap(findList(in: window.contentView))
+        XCTAssertGreaterThanOrEqual(list.numberOfRows, workspace.machines.count)
+        let firstRow = list.selectedRow
+        XCTAssertGreaterThanOrEqual(firstRow, 0)
+        window.makeFirstResponder(list)
+        list.selectRowIndexes(IndexSet(integer: firstRow + 1), byExtendingSelection: false)
+        window.appearance = NSAppearance(named: .darkAqua)
+        try await capture(window, "running-dark")
+        XCTAssertEqual(workspace.selected?.name, "Ubuntu Server")
+        workspace.select(workspace.machines[4].id)
+        window.setContentSize(CGSize(width: 760, height: 560))
+        try await capture(window, "image-compact")
+
+        window.appearance = NSAppearance(named: .aqua)
+        workspace.select(workspace.machines[0].id)
+        try await capture(window, "library-compact")
+        workspace.query = "Ubuntu"
+        XCTAssertEqual(workspace.visible.count, 2)
+        await fixture.tart.setMachines([])
+        workspace.query = ""
+        await workspace.refresh()
+        try await capture(window, "empty")
+    }
+
+    private func findList(in view: NSView?) -> NSTableView? {
+        if let list = view as? NSTableView { return list }
+        for child in view?.subviews ?? [] {
+            if let list = findList(in: child) { return list }
+        }
+        return nil
+    }
+
+    func testSheetDismissalAndReselection() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.clean() }
+        let workspace = fixture.workspace
+        let window = host(LibraryView(workspace: workspace, automaticRefresh: false),
+                          size: CGSize(width: 980, height: 720))
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(220))
+        let selected = try XCTUnwrap(workspace.selected)
+        let iso = fixture.root.appending(path: "Linux Installer.iso")
+        try Data().write(to: iso)
+        let items: [(LibrarySheet, String)] = [
+            (.new, "new-sheet"), (.configure(selected), "hardware-sheet"), (.file(iso), "linux-sheet"),
+            (.file(fixture.root.appending(path: "Mac Restore.ipsw")), "mac-sheet"),
+            (.file(fixture.root.appending(path: "Imported VM.tvm")), "import-sheet"),
+            (.pull, "pull-sheet"),
+        ]
+        for (item, name) in items {
+            workspace.sheet = item
+            let deadline = ContinuousClock.now + .seconds(3)
+            while window.attachedSheet == nil && .now < deadline {
+                try await Task.sleep(for: .milliseconds(30))
+            }
+            let sheet = try XCTUnwrap(window.attachedSheet)
+            try await capture(sheet, name)
+            XCTAssertLessThan(sheet.frame.width, window.frame.width)
+            XCTAssertLessThan(sheet.frame.height, window.frame.height)
+            workspace.sheet = nil
+            while window.attachedSheet != nil && .now < deadline {
+                try await Task.sleep(for: .milliseconds(30))
+            }
+            XCTAssertNil(window.attachedSheet)
+            XCTAssertEqual(workspace.selected, selected)
+        }
+        let executed = await fixture.tart.executed
+        XCTAssertEqual(executed, [.version])
+    }
+
+    func testPreferencesAndEditors() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.clean() }
+        let workspace = fixture.workspace
+        let vm = try XCTUnwrap(workspace.selected)
+        let hardware = try XCTUnwrap(vm.hardware)
+        let settings = TartySettings(workspace: workspace, updater: .init()).defaultAppStorage(fixture.defaults)
+        let window = host(settings, size: CGSize(width: 740, height: 530))
+        defer { window.close() }
+        try await capture(window, "settings")
+        let sidebar = try XCTUnwrap(findList(in: window.contentView))
+        XCTAssertGreaterThanOrEqual(sidebar.numberOfRows, 4)
+        sidebar.selectRowIndexes(IndexSet(integer: sidebar.numberOfRows - 1), byExtendingSelection: false)
+        try await capture(window, "updates")
+        XCTAssertNil(fixture.defaults.object(forKey: UpdatePreferences.key))
+        try render(ConfigurationView(workspace: workspace, machine: vm, hardware: hardware),
+                   size: CGSize(width: 550, height: 535), name: "configure")
+        try render(NewMachineView(workspace: workspace), size: CGSize(width: 510, height: 450), name: "new")
+        let unavailable = try await Fixture(machines: [], installed: false)
+        defer { unavailable.clean() }
+        try render(MissingTart(workspace: unavailable.workspace), size: CGSize(width: 760, height: 550), name: "setup")
+    }
+
+    private func host(_ view: some View, size: CGSize) -> NSWindow {
+        // Render controls consistently even with the test host in the background.
+        #if compiler(>=6.4)
+        let host = NSHostingController(rootView: view.environment(\.appearsActive, true))
+        #else
+        let host = NSHostingController(rootView: view.environment(\.controlActiveState, .key))
+        #endif
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                              styleMask: [.titled, .resizable, .closable, .miniaturizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.toolbarStyle = .unified
+        window.animationBehavior = .none
+        window.contentViewController = host
+        window.setContentSize(size)
+        window.appearance = NSAppearance(named: .aqua)
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        return window
+    }
+
+    private func render(_ view: some View, size: CGSize, name: String) throws {
+        let image = try snapshotImage(view: view.background(.background), size: size)
+        let bitmap = try XCTUnwrap(image.representations.first as? NSBitmapImageRep)
+        XCTAssertEqual(bitmap.pixelsWide, Int(size.width) * 2)
+        try save(bitmap, name)
+    }
+
+    /// ScreenCaptureKit preserves the native title bar and sidebar materials.
+    /// Restrict capture to the synthetic test window in this process only.
+    private func capture(_ window: NSWindow, _ name: String) async throws {
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(350))
+        let content = try await SCShareableContent.currentProcess
+        let ownWindow = try XCTUnwrap(content.windows.first {
+            $0.windowID == CGWindowID(window.windowNumber) &&
+                $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
+        })
+        let configuration = SCStreamConfiguration()
+        configuration.showsCursor = false
+        configuration.includeChildWindows = false
+        configuration.ignoreShadowsSingleWindow = true
+        configuration.width = Int(window.frame.width * 2)
+        configuration.height = Int(window.frame.height * 2)
+        let image = try await SCScreenshotManager.captureImage(
+            contentFilter: SCContentFilter(desktopIndependentWindow: ownWindow), configuration: configuration
+        )
+        XCTAssertEqual(image.width, configuration.width)
+        try save(NSBitmapImageRep(cgImage: image), name)
+    }
+
+    private func save(_ bitmap: NSBitmapImageRep, _ name: String) throws {
+        guard let directory = ProcessInfo.processInfo.environment["TARTY_SNAPSHOTS"] else { return }
+        let url = URL(filePath: directory)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        try png.write(to: url.appending(path: "\(name).png"), options: .atomic)
+    }
+}

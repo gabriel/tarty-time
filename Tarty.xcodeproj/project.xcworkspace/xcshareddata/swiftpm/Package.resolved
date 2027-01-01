@@ -1,0 +1,137 @@
+{
+  "originHash" : "225beeefefca370bb800e20c20252c3637dd8028c996165a61c8b18dee78ad3d",
+  "pins" : [
+    {
+      "identity" : "fritz",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gabriel/fritz.git",
+      "state" : {
+        "revision" : "d2d887c2506e292580dbe852b8ee9018b77c51c5"
+      }
+    },
+    {
+      "identity" : "model-catalog",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gabriel/model-catalog.git",
+      "state" : {
+        "revision" : "a65b778942b17a349c9587228c5464c63d2eed67"
+      }
+    },
+    {
+      "identity" : "sparkle",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sparkle-project/Sparkle",
+      "state" : {
+        "revision" : "7653e0fd5fedeac1951de8059ca891396f8b808c",
+        "version" : "2.11.1"
+      }
+    },
+    {
+      "identity" : "swift-component-catalog",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gabriel/swift-component-catalog.git",
+      "state" : {
+        "revision" : "2a28a5075c16930b8ae3e7ca8e1b8d62cd70ef3d"
+      }
+    },
+    {
+      "identity" : "swift-concurrency-extras",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/pointfreeco/swift-concurrency-extras",
+      "state" : {
+        "revision" : "8a4260f7373493435bd21194585c95b72bfdd401",
+        "version" : "1.4.3"
+      }
+    },
+    {
+      "identity" : "swift-custom-dump",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/pointfreeco/swift-custom-dump",
+      "state" : {
+        "revision" : "e9c34fd54ece006b491a0e6d23fe9a6024b9a828",
+        "version" : "1.7.0"
+      }
+    },
+    {
+      "identity" : "swift-forms-ui",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gabriel/swift-forms-ui.git",
+      "state" : {
+        "revision" : "5381551fcaeff3134faa511e9536d2283e6c6bd0"
+      }
+    },
+    {
+      "identity" : "swift-settings-ui",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gabriel/swift-settings-ui.git",
+      "state" : {
+        "revision" : "37cb1524d730b230f6c2158f4cc2307782e25004",
+        "version" : "0.1.9"
+      }
+    },
+    {
+      "identity" : "swift-snapshot-testing",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/pointfreeco/swift-snapshot-testing",
+      "state" : {
+        "revision" : "1488390b0735e726564b948bf08b384398bdab5c",
+        "version" : "1.19.7"
+      }
+    },
+    {
+      "identity" : "swift-syntax",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-syntax",
+      "state" : {
+        "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
+        "version" : "604.0.0"
+      }
+    },
+    {
+      "identity" : "swift-toast",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gabriel/swift-toast.git",
+      "state" : {
+        "revision" : "9b0b3bc663157fe80f55c4a68530c6bf9b855ddf",
+        "version" : "0.1.1"
+      }
+    },
+    {
+      "identity" : "swiftui-math",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gonzalezreal/swiftui-math",
+      "state" : {
+        "revision" : "0b5c2cfaaec8d6193db206f675048eeb5ce95f71",
+        "version" : "0.1.0"
+      }
+    },
+    {
+      "identity" : "swiftui-snapshot-testing",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gabriel/swiftui-snapshot-testing",
+      "state" : {
+        "revision" : "64be983051be6434aac4bb8ca992d129eba5b4da",
+        "version" : "0.1.14"
+      }
+    },
+    {
+      "identity" : "textual",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gonzalezreal/textual",
+      "state" : {
+        "revision" : "01b51875a5406eefc95f52a058cb059e7bc94dc4",
+        "version" : "0.5.0"
+      }
+    },
+    {
+      "identity" : "xctest-dynamic-overlay",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/pointfreeco/xctest-dynamic-overlay",
+      "state" : {
+        "revision" : "8f6abcf4c8950e2679d5b2fee4ca284fd7c34886",
+        "version" : "1.11.0"
+      }
+    }
+  ],
+  "version" : 3
+}

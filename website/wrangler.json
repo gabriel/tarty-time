@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tarty",
+  "compatibility_date": "2026-05-15",
+  "main": "./worker.js",
+  "workers_dev": true,
+  "preview_urls": false,
+  "r2_buckets": [
+    {
+      "binding": "UPDATES",
+      "bucket_name": "tarty-updates"
+    }
+  ],
+  "vars": {
+    "APP_NAME": "Tarty",
+    "ORIGIN": "https://tarty.gabrielh-612.workers.dev"
+  }
+}

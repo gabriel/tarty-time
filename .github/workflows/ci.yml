@@ -1,0 +1,19 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: gabriel/project-kit/.github/workflows/runner-ci.yml@090668dde78866980c099422a194922ee459cb94
+    with:
+      repository: ${{ github.repository }}
+      app: "Tarty"
+      runner: macos-26
+      tasks: mise
+      swift-cache: true

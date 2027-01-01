@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sunset" x1="0.05" y1="0" x2="0.12" y2="0.74">
+      <stop stop-color="#ff5966"/>
+      <stop offset="0.68" stop-color="#ffab63"/>
+      <stop offset="1" stop-color="#ffe88d"/>
+    </linearGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="0.6" y2="1">
+      <stop stop-color="#fb4174"/>
+      <stop offset="1" stop-color="#c225a2"/>
+    </linearGradient>
+    <linearGradient id="ridge" x1="0.1" y1="1" x2="0.7" y2="0.1">
+      <stop stop-color="#474ed6"/>
+      <stop offset="1" stop-color="#7523bb"/>
+    </linearGradient>
+  </defs>
+  <rect fill="url(#sunset)" x="138" y="348" width="748" height="464" rx="81"/>
+  <path fill="#ff7c60" d="M138 592 C248 493 331 490 474 569 S713 565 886 478 V725 H138Z"/>
+  <path fill="url(#hill)" d="M138 504 C339 532 352 636 551 652 S727 642 886 564 V731 Q886 812 805 812 H219 Q138 812 138 731Z"/>
+  <path fill="url(#ridge)" d="M138 724 C296 716 385 730 561 667 C670 628 751 518 886 492 V731 Q886 812 805 812 H219 Q138 812 138 731Z"/>
+  <path fill="#413297" d="M138 612 C318 634 437 797 805 812 H219 Q138 812 138 731Z"/>
+</svg>

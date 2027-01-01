@@ -1,0 +1,86 @@
+import Foundation
+import Testing
+@testable import AppCore
+
+struct CommandTests {
+    private var hardware: Hardware {
+        Hardware(system: "Linux", cores: 4, memoryMB: 8192, display: Display(width: 1600, height: 900),
+                 macAddress: "ab:12:cd:00:34:56")
+    }
+
+    private func vm(_ state: MachineState = .stopped) -> Machine {
+        Machine(id: .init("Tester’s Mac $(echo)"), state: state, diskGB: 60, allocatedGB: 10, hardware: hardware)
+    }
+
+    @Test(arguments: ["", ".", "..", ".hidden", "demo/foo", "bad\nname", "--overwrite", "test ", "a:b"])
+    func invalidName(_ name: String) {
+        #expect(throws: TartError.self) { try Validation.newName(name) }
+    }
+
+    @Test func validatesSourcesAndNeverOverwrites() throws {
+        let source = "ghcr.io/cirruslabs/ubuntu:latest"
+        #expect(try TartCommand.clone(.image(source), name: "My Linux").arguments()
+                == ["clone", "--", source, "My Linux"])
+        #expect(try TartCommand.create("Mac", installer: .macOS(ipsw: nil), diskGB: 80).arguments()
+                == ["create", "--disk-size", "80", "--from-ipsw=latest", "--", "Mac"])
+        #expect(throws: TartError.self) { try TartCommand.pull("untagged").arguments() }
+        #expect(throws: TartError.self) { try TartCommand.pull("https://host/VM").arguments() }
+        #expect(throws: TartError.self) { try TartCommand.pull("host/../../local").arguments() }
+        #expect(throws: TartError.self) { try Validation.newName(vm().name.lowercased(), in: [vm()]) }
+    }
+
+    @Test func passesAnArgumentVectorAndChecksShares() throws {
+        let temp = URL.temporaryDirectory.appending(path: "Test 'one' \(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        var options = RunOptions()
+        options.audio = false
+        options.hostOnlyNetwork = true
+        options.shares = [SharedFolder(url: temp, name: "Work")]
+        #expect(try TartCommand.run(vm(), mode: .headless, options: options).arguments() ==
+                ["run", "--no-graphics", "--no-audio", "--net-host", "--dir=Work:\(temp.path):ro", "--", vm().name])
+        options.shares.append(SharedFolder(url: temp, name: "work"))
+        #expect(throws: TartError.self) { try options.validate() }
+        options.shares = [SharedFolder(url: temp, name: "bad:rw")]
+        #expect(throws: TartError.self) { try options.validate() }
+        options.shares = [SharedFolder(url: temp.appending(path: "missing"))]
+        #expect(throws: TartError.self) { try TartCommand.run(vm(), mode: .window, options: options).arguments() }
+    }
+
+    @Test func enforcesStateAndGrowOnlyDisk() throws {
+        #expect(throws: TartError.self) { try TartCommand.stop(vm(.suspended)).arguments() }
+        #expect(throws: TartError.self) { try TartCommand.remove(vm(.running)).arguments() }
+        #expect(throws: TartError.self) { try TartCommand.rename(vm(.running), to: "other").arguments() }
+        #expect(throws: TartError.self) { try TartCommand.clone(.machine(vm(.running)), name: "Copy").arguments() }
+        #expect(throws: TartError.self) { try TartCommand.configure(vm(), hardware: hardware, diskGB: 59).arguments() }
+        #expect(throws: TartError.self) { try TartCommand.configure(vm(.running), hardware: hardware, diskGB: 60).arguments() }
+        var proposed = hardware
+        proposed.memoryMB = 4096
+        proposed.displayRefit = true
+        #expect(try TartCommand.configure(vm(), hardware: proposed, diskGB: 80).arguments()
+                == ["set", "--memory", "4096", "--display-refit", "--disk-size", "80", "--", vm().name])
+    }
+
+    @Test func sshUsesOnlyAddressesAndUsernames() throws {
+        let target = try #require(SSHConnection(address: "192.0.2.11", user: "dev-one"))
+        #expect(target.command == "ssh dev-one@192.0.2.11")
+        #expect(target.url?.absoluteString == "ssh://dev-one@192.0.2.11")
+        #expect(SSHConnection(address: "2001:db8::1", user: "me")?.url?.absoluteString == "ssh://me@[2001:db8::1]")
+        #expect(SSHConnection(address: "192.0.2.11;id", user: "root") == nil)
+        #expect(SSHConnection(address: "fe80::1%en0", user: "admin") == nil)
+        #expect(SSHConnection(address: "192.0.2.11", user: "-oProxyCommand") == nil)
+        #expect(SSHConnection(address: "example.org", user: "hello world") == nil)
+    }
+
+    @Test func isoMustBeARegularFileAndIsMountedReadOnly() throws {
+        let folder = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).iso")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let image = folder.appending(path: "Arm installer.iso")
+        try Data().write(to: image)
+        #expect(throws: TartError.self) { try Validation.linuxISO(folder) }
+        #expect(throws: TartError.self) { try Validation.linuxISO(folder.appending(path: "test:rw.iso")) }
+        #expect(try TartCommand.run(vm(), mode: .window, options: RunOptions(), iso: image).arguments() ==
+                ["run", "--disk=\(image.path):ro", "--", vm().name])
+    }
+}
