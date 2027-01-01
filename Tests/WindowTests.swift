@@ -3,7 +3,7 @@ import ScreenCaptureKit
 import SwiftUI
 import SwiftUISnapshotTesting
 import XCTest
-@testable import TartyApp
+@testable import TartyTimeApp
 
 @MainActor final class WindowTests: XCTestCase {
     func testLibraryWindow() async throws {
@@ -92,7 +92,7 @@ import XCTest
         let workspace = fixture.workspace
         let vm = try XCTUnwrap(workspace.selected)
         let hardware = try XCTUnwrap(vm.hardware)
-        let settings = TartySettings(workspace: workspace, updater: .init()).defaultAppStorage(fixture.defaults)
+        let settings = TartyTimeSettings(workspace: workspace, updater: .init()).defaultAppStorage(fixture.defaults)
         let window = host(settings, size: CGSize(width: 740, height: 530))
         defer { window.close() }
         try await capture(window, "settings")
@@ -162,7 +162,7 @@ import XCTest
     }
 
     private func save(_ bitmap: NSBitmapImageRep, _ name: String) throws {
-        guard let directory = ProcessInfo.processInfo.environment["TARTY_SNAPSHOTS"] else { return }
+        guard let directory = ProcessInfo.processInfo.environment["TARTYTIME_SNAPSHOTS"] else { return }
         let url = URL(filePath: directory)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))

@@ -169,7 +169,7 @@ struct ConfigurationView: View {
         } header: {
             Text("Shared Folders")
         } footer: {
-            Text("Tarty shares these folders on the next start. Turning off Read only lets the guest modify or delete files on this Mac.")
+            Text("TartyTime shares these folders on the next start. Turning off Read only lets the guest modify or delete files on this Mac.")
             if hardware.system == "Linux" {
                 Text("Mount the VirtioFS tag com.apple.virtio-fs.automount in Linux.").textSelection(.enabled)
             } else {

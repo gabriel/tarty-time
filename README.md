@@ -1,17 +1,21 @@
 <img src="docs/images/icon.png" width="88" alt="">
 
-# Tarty
+# TartyTime
 
-Tarty is a native macOS app for [Tart](https://tart.run/) virtual machines. Search your library, configure a guest and open an SSH session from one window. Tarty uses the same machines and image cache as the command line.
+[Website](https://tartytime.gabrielh-612.workers.dev/) · [Download the signed beta](https://tartytime.gabrielh-612.workers.dev/download/beta) · [Quick start](https://tartytime.gabrielh-612.workers.dev/#start)
+
+TartyTime is a native macOS app for [Tart](https://tart.run/) virtual machines. Search your library, configure a guest and open an SSH session from one window. TartyTime uses the same machines and image cache as the command line.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/running-dark.png">
-  <img src="docs/images/library.png" alt="Tarty showing local machines, cached OCI images, and the selected guest’s start controls and hardware">
+  <img src="docs/images/library.png" alt="TartyTime showing local machines, cached OCI images, and the selected guest’s start controls and hardware">
 </picture>
 
 ## Get started
 
-Use an Apple silicon Mac with macOS 15 or later. Open Tarty and choose an existing Tart installation or install Tart with Homebrew from the setup screen. The [Tart quick start](https://tart.run/quick-start/) also covers manual installation, available images and guest access.
+Use an Apple silicon Mac with macOS 15 or later. Open the disk image and drag TartyTime to Applications. If you used a private Tarty trial, quit it and install TartyTime manually once. The two apps share settings and machine profiles, and only TartyTime uses the public update server.
+
+Open TartyTime and choose an existing Tart installation or install Tart with Homebrew from the setup screen. The [Tart quick start](https://tart.run/quick-start/) also covers manual installation, available images and guest access.
 
 To build a local copy, install [mise](https://mise.jdx.dev/) and select Xcode with Swift 6.3 or later. Run these commands from the checkout.
 
@@ -19,14 +23,14 @@ To build a local copy, install [mise](https://mise.jdx.dev/) and select Xcode wi
 mise trust mise.toml
 mise install
 mise package
-open dist/Tarty.app
+open dist/TartyTime.app
 ```
 
 This builds an ad hoc signed app for your Mac. No signing account, update service or background daemon is required.
 
 ## Updates
 
-Signed distributions check for updates automatically. Open **Tarty → Settings → Updates** to see the installed version, turn automatic checks on or off, or switch channels. **Release** receives stable builds. **Beta** also receives prereleases. Tarty remembers the choice across installations. Choose **Tarty → Check for Updates** to check immediately.
+Signed distributions check for updates automatically. Open **TartyTime → Settings → Updates** to see the installed version, turn automatic checks on or off, or switch channels. **Release** receives stable builds. **Beta** also receives prereleases. TartyTime remembers the choice across installations. Choose **TartyTime → Check for Updates** to check immediately.
 
 Local builds leave update checks disabled. See [Mac releases](docs/releases.md) for the signed installer and feed workflow.
 
@@ -48,8 +52,8 @@ You can also drop a single archive or installer onto the library, or open it wit
 - Choose **Start** or press **⌘↩** for a window. **⇧⌘↩** starts headless. Change the default in **Settings → General**.
 - If the guest has an SSH server, use **Open in Terminal** or copy the command once its IP address appears. Set the SSH username globally or per VM. Terminal handles authentication.
 - **Check** next to Guest Agent runs `/bin/echo connected` through `tart exec`. This requires the guest agent inside the VM.
-- To use **Suspend**, enable suspension in **Configure → Startup** before starting a VM in Tarty. Tarty only offers suspension for compatible sessions it started. **Resume** reattaches the same read-only installer while Tarty remains open. After reopening the app, use **Resume with ISO** to select it again.
-- Closing Tarty leaves running guests on. Use **Stop** to request shutdown. Tart can force a stop after 30 seconds.
+- To use **Suspend**, enable suspension in **Configure → Startup** before starting a VM in TartyTime. TartyTime only offers suspension for compatible sessions it started. **Resume** reattaches the same read-only installer while TartyTime remains open. After reopening the app, use **Resume with ISO** to select it again.
+- Closing TartyTime leaves running guests on. Use **Stop** to request shutdown. Tart can force a stop after 30 seconds.
 
 ## Configure a stopped VM
 
@@ -59,6 +63,6 @@ Press **⌘I** to change CPU, memory, display or disk capacity. Increasing the d
 
 Shared folders start read-only. Allow writing only when the guest should be able to change files on your Mac. Folder access follows a rename and stays out of duplicates and exported archives. For mounting instructions, see [Tart’s shared folder guide](https://tart.run/quick-start/#mounting-directories).
 
-Control-click a row for **Duplicate**, **Rename**, **Export**, **Show in Finder** and **Delete**. Tarty confirms destructive actions and checks that the selected machine hasn’t changed. The optional menu bar item provides quick access without keeping a library window open.
+Control-click a row for **Duplicate**, **Rename**, **Export**, **Show in Finder** and **Delete**. TartyTime confirms destructive actions and checks that the selected machine hasn’t changed. The optional menu bar item provides quick access without keeping a library window open.
 
 See [Development](docs/development.md) for the project layout, test commands, package pins and local build variants. Screenshots use sample machines and original display artwork.

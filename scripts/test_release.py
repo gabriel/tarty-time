@@ -1,4 +1,4 @@
-"""Check Tarty's contract with the pinned Project Kit without signing or publishing."""
+"""Check TartyTime's contract with the pinned Project Kit without signing or publishing."""
 
 import base64
 from contextlib import chdir
@@ -16,25 +16,27 @@ from signed import SignedRelease
 from xcode_release import check_sparkle_pin, package_lock
 
 
-class TartyReleaseTests(unittest.TestCase):
+class TartyTimeReleaseTests(unittest.TestCase):
     def test_installer_and_worker_use_the_same_feed(self):
         project = Project.load()
         check_sparkle_pin(package_lock(project.name))
         worker = json.loads(Path("website/wrangler.json").read_text())
-        self.assertEqual(worker["vars"], {"APP_NAME": "Tarty", "ORIGIN": project.domain})
+        self.assertEqual(project.name, "TartyTime")
+        self.assertEqual(project.prefix, "TARTYTIME")
+        self.assertEqual(worker["vars"], {"APP_NAME": "TartyTime", "ORIGIN": project.domain})
         self.assertEqual(worker["r2_buckets"], [{"binding": "UPDATES", "bucket_name": project.bucket}])
         self.assertEqual(worker["name"], project.domain.removeprefix("https://").split(".")[0])
         self.assertFalse(worker["preview_urls"])
         self.assertEqual(project.workflow, "signed")
         self.assertTrue(project.xcodegen)
-        self.assertEqual(project.repo, "gabriel/tarty")
+        self.assertEqual(project.repo, "gabriel/tarty-time")
         self.assertEqual(project.account, "tarty")
         self.assertEqual(len(base64.b64decode(project.public_key, validate=True)), 32)
         for channel in ("release", "beta"):
             version = "1.0.0" if channel == "release" else "1.0.0-beta.1"
             settings = project.update_info(version, 3, channel)
             self.assertEqual(settings["CFBundleIdentifier"], "dev.fritz.Tarty")
-            self.assertEqual(settings["TartyUpdateChannel"], channel)
+            self.assertEqual(settings["TartyTimeUpdateChannel"], channel)
             self.assertEqual(settings["SUFeedURL"], worker["vars"]["ORIGIN"] + "/appcast.xml")
             self.assertEqual(settings["SUPublicEDKey"], project.public_key)
             self.assertTrue(settings["SUEnableAutomaticChecks"])
@@ -43,7 +45,7 @@ class TartyReleaseTests(unittest.TestCase):
             self.assertTrue(settings["SUVerifyUpdateBeforeExtraction"])
             self.assertFalse(settings["SUAllowsPackageUpdates"])
 
-    def test_only_tartys_keychain_marker_enables_unattended_signing(self):
+    def test_only_the_original_keychain_marker_enables_unattended_signing(self):
         with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, {"HOME": home}, clear=True):
             project = Project.load()
             folder = Path(project.credentials_dir).expanduser()

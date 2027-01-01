@@ -78,10 +78,13 @@ export default {
     const path = new URL(request.url).pathname;
     if (path === "/appcast.xml") return serve(request, env.UPDATES, "appcast.xml", true);
     const download = path.match(/^\/download(?:\/(beta|release))?\/?$/);
-    if (download || path === "/") return redirect(env, download?.[1]);
-    if (path.startsWith("/updates/") && installer(path.slice("/updates/".length), env.APP_NAME)) {
-      return serve(request, env.UPDATES, path.slice(1), false);
+    if (download) return redirect(env, download[1]);
+    if (path.startsWith("/updates/")) {
+      return installer(path.slice("/updates/".length), env.APP_NAME)
+        ? serve(request, env.UPDATES, path.slice(1), false)
+        : missing();
     }
-    return missing();
+    if (path.startsWith("/download/")) return missing();
+    return env.ASSETS.fetch(request);
   },
 };

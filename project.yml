@@ -1,4 +1,4 @@
-name: Tarty
+name: TartyTime
 options:
   deploymentTarget:
     macOS: "15.0"
@@ -38,7 +38,7 @@ settings:
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
 targets:
-  Tarty:
+  TartyTime:
     type: application
     platform: macOS
     sources:
@@ -63,11 +63,11 @@ targets:
         product: FritzUpdates
     settings:
       base:
-        TARTY_BUNDLE_ID: dev.fritz.Tarty
-        TARTY_PRODUCT: Tarty
-        PRODUCT_NAME: $(TARTY_PRODUCT)
-        PRODUCT_BUNDLE_IDENTIFIER: $(TARTY_BUNDLE_ID)
-        PRODUCT_MODULE_NAME: TartyApp
+        TARTYTIME_BUNDLE_ID: dev.fritz.Tarty
+        TARTYTIME_PRODUCT: TartyTime
+        PRODUCT_NAME: $(TARTYTIME_PRODUCT)
+        PRODUCT_BUNDLE_IDENTIFIER: $(TARTYTIME_BUNDLE_ID)
+        PRODUCT_MODULE_NAME: TartyTimeApp
         MARKETING_VERSION: 0.1.0
         CURRENT_PROJECT_VERSION: 1
         # Ad hoc signatures have no Team ID for framework validation.
@@ -79,26 +79,26 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       configs:
         Debug:
-          TARTY_BUNDLE_ID: dev.fritz.Tarty.debug
-  TartyTests:
+          TARTYTIME_BUNDLE_ID: dev.fritz.Tarty.debug
+  TartyTimeTests:
     type: bundle.unit-test
     platform: macOS
     sources: [Tests]
     dependencies:
-      - target: Tarty
+      - target: TartyTime
       - package: SwiftUISnapshotTesting
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.fritz.Tarty.tests
 schemes:
-  Tarty:
+  TartyTime:
     build:
       targets:
-        Tarty: all
+        TartyTime: all
     run:
       config: Debug
     test:
       config: Debug
-      targets: [TartyTests]
+      targets: [TartyTimeTests]
       environmentVariables:
-        TARTY_SNAPSHOTS: "$(PROJECT_DIR)/dist/tarty-ui"
+        TARTYTIME_SNAPSHOTS: "$(PROJECT_DIR)/dist/tartytime-ui"

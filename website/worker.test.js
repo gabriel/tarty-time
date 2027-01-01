@@ -26,8 +26,28 @@ function serve(path, options, xml = feed) {
         text: async () => data };
     },
   };
-  return worker.fetch(new Request(origin + path, options), { APP_NAME: "Example", ORIGIN: origin, UPDATES: bucket });
+  const assets = {
+    fetch(request) {
+      const path = new URL(request.url).pathname;
+      return path === "/" ? new Response("Homepage") : new Response("Site 404", { status: 404 });
+    },
+  };
+  return worker.fetch(new Request(origin + path, options), {
+    APP_NAME: "Example", ORIGIN: origin, UPDATES: bucket, ASSETS: assets,
+  });
 }
+
+test("the site stays available independently of the update feed", async () => {
+  for (const xml of [null, feed]) {
+    assert.equal(await (await serve("/", {}, xml)).text(), "Homepage");
+    assert.equal(await (await serve("/missing", {}, xml)).text(), "Site 404");
+  }
+  for (const path of ["/appcast.xml", "/updates/private", "/download/other", "/download/beta"]) {
+    const response = await serve(path, {}, null);
+    assert.equal(response.status, 404);
+    assert.equal(await response.text(), "Not found");
+  }
+});
 
 test("the signed feed is unchanged and never cached", async () => {
   const response = await serve("/appcast.xml");
@@ -37,7 +57,7 @@ test("the signed feed is unchanged and never cached", async () => {
 });
 
 test("download links stay on this origin and respect the latest build per channel", async () => {
-  for (const [path, expected] of [["/", image], ["/download", image], ["/download/release", image], ["/download/beta", beta]]) {
+  for (const [path, expected] of [["/download", image], ["/download/release", image], ["/download/beta", beta]]) {
     const result = await serve(path);
     assert.equal(result.status, 302);
     assert.equal(result.headers.get("Location"), "/updates/" + expected);

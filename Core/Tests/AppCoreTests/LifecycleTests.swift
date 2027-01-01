@@ -5,16 +5,16 @@ import Testing
 /// Opt-in only. Boot a read-only ARM64 installer on an isolated, host-only
 /// Linux guest without needing a registry, a login or a persistent disk.
 struct LifecycleTests {
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["TARTY_BOOT"] == "1"))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["TARTYTIME_BOOT"] == "1"))
     func headlessLifecycle() async throws {
         let executable = try #require(TartClient.locate())
-        let path = try #require(ProcessInfo.processInfo.environment["TARTY_TEST_ISO"])
+        let path = try #require(ProcessInfo.processInfo.environment["TARTYTIME_TEST_ISO"])
         let iso = URL(filePath: path)
-        let root = URL.temporaryDirectory.appending(path: "TartyBoot-\(UUID().uuidString)")
+        let root = URL.temporaryDirectory.appending(path: "TartyTimeBoot-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
         let client = TartClient(executable: executable, library: Library(home: root))
-        let name = "Tarty-\(UUID().uuidString)"
+        let name = "TartyTime-\(UUID().uuidString)"
         #expect(try await client.list().isEmpty)
         _ = try await client.execute(.create(name, installer: .linux, diskGB: 1))
         let vm = try #require(try await client.list().first)

@@ -1,10 +1,10 @@
 import FritzUpdates
 import XCTest
-@testable import TartyApp
+@testable import TartyTimeApp
 
 final class UpdatePreferencesTests: XCTestCase {
     private func withDefaults(_ body: (UserDefaults) -> Void) {
-        let suite = "Tarty.UpdateTests.\(UUID().uuidString)"
+        let suite = "TartyTime.UpdateTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         body(defaults)
@@ -33,7 +33,7 @@ final class UpdatePreferencesTests: XCTestCase {
             XCTAssertEqual(UpdatePreferences.initialChannel(defaults: defaults, distribution: "beta"), .beta)
         }
         XCTAssertFalse(AppUpdateConfiguration(infoDictionary: Bundle.main.infoDictionary).isConfigured)
-        XCTAssertNil(Bundle.main.object(forInfoDictionaryKey: "TartyUpdateChannel"))
+        XCTAssertNil(Bundle.main.object(forInfoDictionaryKey: "TartyTimeUpdateChannel"))
     }
 
     func testOnlyBetaReceivesPrereleases() {

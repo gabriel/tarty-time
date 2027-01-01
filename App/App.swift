@@ -5,28 +5,28 @@ import FritzUpdates
 import SwiftUI
 
 @main
-enum TartyLauncher {
+enum TartyTimeLauncher {
     @MainActor static func main() {
         if CommandLine.arguments.dropFirst() == ["--version"] {
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-            print("Tarty \(version ?? "unknown")")
+            print("TartyTime \(version ?? "unknown")")
             return
         }
-        TartyApp.main()
+        TartyTimeApp.main()
     }
 }
 
-struct TartyApp: App {
+struct TartyTimeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("appearance") private var appearance = AppAppearance.system
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
-        Window("Tarty", id: "library") {
+        Window("TartyTime", id: "library") {
             if let workspace = delegate.workspace {
                 LibraryView(workspace: workspace)
             } else if let failure = delegate.failure {
-                ContentUnavailableView("Couldn’t Open Tarty", systemImage: "exclamationmark.triangle",
+                ContentUnavailableView("Couldn’t Open TartyTime", systemImage: "exclamationmark.triangle",
                                        description: Text(failure))
                     .frame(minWidth: 480, minHeight: 340)
             }
@@ -48,14 +48,14 @@ struct TartyApp: App {
 
         Settings {
             if let workspace = delegate.workspace {
-                TartySettings(workspace: workspace, updater: delegate.updater)
+                TartyTimeSettings(workspace: workspace, updater: delegate.updater)
             }
         }
         .defaultSize(width: 740, height: 530)
         .windowResizability(.contentMinSize)
         .fritzWindowStyle()
 
-        MenuBarExtra("Tarty", systemImage: "desktopcomputer", isInserted: Binding(
+        MenuBarExtra("TartyTime", systemImage: "desktopcomputer", isInserted: Binding(
             get: { delegate.workspace?.showMenuBar ?? false },
             set: { delegate.workspace?.showMenuBar = $0 }
         )) {
@@ -65,7 +65,7 @@ struct TartyApp: App {
                 Divider()
                 ForEach(workspace.machines.filter(\.isLocal)) { machine in
                     Menu {
-                        Button("Show in Tarty") {
+                        Button("Show in TartyTime") {
                             workspace.select(machine.id)
                             showLibrary()
                         }
@@ -85,7 +85,7 @@ struct TartyApp: App {
                 }
                 Divider()
                 SettingsLink()
-                Button("Quit Tarty") { NSApp.terminate(nil) }
+                Button("Quit TartyTime") { NSApp.terminate(nil) }
             }
         }
     }
@@ -121,7 +121,7 @@ struct TartyApp: App {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard workspace?.hasActiveWork == true else { return .terminateNow }
         let alert = NSAlert()
-        alert.messageText = "Tarty is still working"
+        alert.messageText = "TartyTime is still working"
         alert.informativeText = "Wait for current changes to finish, or cancel transfers in Activity before quitting."
         alert.runModal()
         return .terminateCancel

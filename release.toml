@@ -1,18 +1,20 @@
 workflow = "signed"
 xcodegen = true
-name = "Tarty"
-prefix = "TARTY"
+name = "TartyTime"
+prefix = "TARTYTIME"
+# Keep the application support directory, user defaults and update identity across the rename.
 bundle_id = "dev.fritz.Tarty"
-repo = "gabriel/tarty"
-domain = "https://tarty.gabrielh-612.workers.dev"
-bucket = "tarty-updates"
+repo = "gabriel/tarty-time"
+domain = "https://tartytime.gabrielh-612.workers.dev"
+bucket = "tartytime-updates"
 identity = "Developer ID Application: Gabriel Handford (U2622K69A6)"
+# The dedicated Keychain item and marker belong to this app under its original name.
 account = "tarty"
 public_key = "Qp5BKtyF2awpk/uB3IGOE8+eOmeKlw97CxSkPzYb3Mw="
 credentials_dir = "~/Library/Application Support/Fritz Release"
 marker = "tarty-enabled"
 notary_profile = "REL"
-channel_key = "TartyUpdateChannel"
+channel_key = "TartyTimeUpdateChannel"
 minimum_os = "15.0"
 resources = ["bash", "--", "scripts/notices.sh"]
 background_svg = "Resources/Installer.svg"

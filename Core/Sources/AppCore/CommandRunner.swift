@@ -72,7 +72,7 @@ enum CommandRunner {
         let writer: FileHandle
 
         init() throws {
-            let url = URL.temporaryDirectory.appending(path: "tarty-\(UUID().uuidString)")
+            let url = URL.temporaryDirectory.appending(path: "tartytime-\(UUID().uuidString)")
             let fd = open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
             guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
             writer = FileHandle(fileDescriptor: fd, closeOnDealloc: true)

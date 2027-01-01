@@ -35,7 +35,7 @@ struct MissingTart: View {
             MachineArtwork(theme: .coast).frame(width: 210)
             VStack(spacing: 8) {
                 Text("Set Up Tart").font(.title.bold())
-                Text("Tarty uses the Tart command-line tool to run virtual machines on Apple silicon. Install it with Homebrew or choose an existing copy.")
+                Text("TartyTime uses the Tart command-line tool to run virtual machines on Apple silicon. Install it with Homebrew or choose an existing copy.")
                     .foregroundStyle(.secondary).lineSpacing(2)
             }
             .multilineTextAlignment(.center)
@@ -77,7 +77,7 @@ struct MissingTart: View {
             Button("Cancel", role: .cancel) {}
             Button("Install") { Task { await workspace.installTart() } }
         } message: {
-            Text("Tarty will run “\(Homebrew.installCommand)” to download Tart and its dependencies. Keep Tarty open until installation finishes.")
+            Text("TartyTime will run “\(Homebrew.installCommand)” to download Tart and its dependencies. Keep TartyTime open until installation finishes.")
         }
     }
 }

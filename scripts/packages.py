@@ -9,8 +9,8 @@ import subprocess
 import sys
 import tempfile
 
-PROJECT = Path("Tarty.xcodeproj")
-SCHEME = "Tarty"
+PROJECT = Path("TartyTime.xcodeproj")
+SCHEME = "TartyTime"
 CORE = Path("Core")
 CORE_LOCK = CORE / "Package.resolved"
 APP_LOCK = PROJECT / "project.xcworkspace/xcshareddata/swiftpm/Package.resolved"

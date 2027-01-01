@@ -14,7 +14,7 @@ enum UpdatePreferences {
 
     static func initialChannel(
         defaults: UserDefaults = .standard,
-        distribution: String? = Bundle.main.object(forInfoDictionaryKey: "TartyUpdateChannel") as? String
+        distribution: String? = Bundle.main.object(forInfoDictionaryKey: "TartyTimeUpdateChannel") as? String
     ) -> AppUpdateChannel {
         if let saved = channels.first(where: { $0.rawValue == defaults.string(forKey: key) }) {
             return saved

@@ -6,7 +6,7 @@ import FritzUpdates
 import SettingsUI
 import SwiftUI
 
-struct TartySettings: View {
+struct TartyTimeSettings: View {
     private enum Pane { case general, tart, shortcuts, updates }
     @State private var selection = Pane.general
     @AppStorage("appearance") private var appearance = AppAppearance.system
@@ -27,7 +27,7 @@ struct TartySettings: View {
     }
 
     var body: some View {
-        SettingsBrowser(selection: $selection, groups: [SettingsPaneGroup("Tarty", panes: panes)]) { pane in
+        SettingsBrowser(selection: $selection, groups: [SettingsPaneGroup("TartyTime", panes: panes)]) { pane in
             Group {
                 switch pane {
                 case .general: general
@@ -48,7 +48,7 @@ struct TartySettings: View {
                 SettingsPicker("Appearance", selection: $appearance, style: .segmented) {
                     ForEach(AppAppearance.allCases) { option in Text(option.title).tag(option) }
                 }
-                SettingsToggle("Show Tarty in the menu bar", isOn: $workspace.showMenuBar)
+                SettingsToggle("Show TartyTime in the menu bar", isOn: $workspace.showMenuBar)
                 SettingsPicker("Refresh library", selection: $workspace.refreshSeconds) {
                     Text("Manually").tag(0)
                     ForEach([5, 10, 30, 60], id: \.self) { seconds in
@@ -67,7 +67,7 @@ struct TartySettings: View {
                 if !Validation.user(workspace.sshUser) {
                     Text("Use letters, numbers, periods, dashes or underscores in the SSH user.").foregroundStyle(.red)
                 } else {
-                    Text("Headless machines run without a display window. Closing Tarty leaves running machines on.")
+                    Text("Headless machines run without a display window. Closing TartyTime leaves running machines on.")
                 }
             }
         }
@@ -91,7 +91,7 @@ struct TartySettings: View {
             } header: {
                 Text("Command Line")
             } footer: {
-                Text("Tarty runs the selected executable with your account. Choose a trusted copy of Tart.")
+                Text("TartyTime runs the selected executable with your account. Choose a trusted copy of Tart.")
             }
             Section {
                 SettingsRow("Tart home", subtitle: "\(workspace.client.library.home.path)") {
@@ -100,7 +100,7 @@ struct TartySettings: View {
             } header: {
                 Text("Library")
             } footer: {
-                Text("Tarty uses the same library as the Tart CLI. Set TART_HOME before launching to use another library.")
+                Text("TartyTime uses the same library as the Tart CLI. Set TART_HOME before launching to use another library.")
             }
         }
     }
@@ -127,7 +127,7 @@ struct TartySettings: View {
     private var updates: some View {
         SettingsForm {
             Section {
-                SettingsRow("Tarty", subtitle: "Version \(UpdatePreferences.version)") {
+                SettingsRow("TartyTime", subtitle: "Version \(UpdatePreferences.version)") {
                     Button("Check for Updates") { updater.checkForUpdates() }
                         .disabled(!updater.canCheckForUpdates)
                 }
@@ -140,7 +140,7 @@ struct TartySettings: View {
                 if !updater.isConfigured {
                     Text("Update checks are unavailable in this local build.")
                 } else if updater.startupState == .failed {
-                    Text("Tarty couldn’t start the updater. Reopen the app to try again.")
+                    Text("TartyTime couldn’t start the updater. Reopen the app to try again.")
                 } else if channel == AppUpdateChannel.beta.rawValue {
                     Text("You’ll receive beta versions and stable releases.")
                 } else {
