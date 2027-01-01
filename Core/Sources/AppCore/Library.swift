@@ -112,11 +112,14 @@ public struct Display: Decodable, Equatable, Sendable {
 }
 
 public struct Hardware: Equatable, Sendable {
-    public private(set) var minimumCores = VZVirtualMachineConfiguration.minimumAllowedCPUCount
-    public private(set) var minimumMemoryMB = Int(VZVirtualMachineConfiguration.minimumAllowedMemorySize / 1_048_576)
+    private var minimumCores = VZVirtualMachineConfiguration.minimumAllowedCPUCount
+    private var minimumMemoryMB = Int(VZVirtualMachineConfiguration.minimumAllowedMemorySize / 1_048_576)
 
     public var coreRange: ClosedRange<Int> {
-        minimumCores...max(minimumCores, cores, ProcessInfo.processInfo.processorCount)
+        // A larger imported VM can keep its original count up to the framework limit.
+        let count = max(cores, ProcessInfo.processInfo.processorCount)
+        let limit = min(count, VZVirtualMachineConfiguration.maximumAllowedCPUCount)
+        return minimumCores...max(minimumCores, limit)
     }
 
     public var memoryRangeMB: ClosedRange<Int> {

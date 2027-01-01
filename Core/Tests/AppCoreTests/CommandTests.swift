@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import Virtualization
 @testable import AppCore
 
 struct CommandTests {
@@ -89,6 +90,20 @@ struct CommandTests {
                 try TartCommand.configure(vm(), hardware: proposed, diskGB: 60).arguments()
             }
         }
+    }
+
+    @Test func oversizedImportedMachineCannotSaveAnotherUnsupportedCPUCount() throws {
+        let limit = VZVirtualMachineConfiguration.maximumAllowedCPUCount
+        var imported = hardware
+        imported.cores = limit + 2
+        let machine = Machine(id: .init("Imported"), state: .stopped, diskGB: 60, allocatedGB: 1, hardware: imported)
+        var proposed = imported
+        proposed.cores = limit + 1
+        #expect(throws: TartError.self) {
+            try TartCommand.configure(machine, hardware: proposed, diskGB: 60).arguments()
+        }
+        proposed.cores = limit
+        _ = try TartCommand.configure(machine, hardware: proposed, diskGB: 60).arguments()
     }
 
     @Test func suspensionDisablesAudioWithoutChangingThePreference() throws {
