@@ -68,6 +68,12 @@ final class Workspace {
     var showMenuBar: Bool {
         didSet { defaults.set(showMenuBar, forKey: "showMenuBar") }
     }
+    var expandStoppedMachines: Bool {
+        didSet { defaults.set(expandStoppedMachines, forKey: "menuBar.expandStopped") }
+    }
+    var showMenuBarHardware: Bool {
+        didSet { defaults.set(showMenuBarHardware, forKey: "menuBar.showHardware") }
+    }
 
     init(client: any TartServing, store: ProfileStore, defaults: UserDefaults, homebrew: Homebrew? = nil) throws {
         self.client = client
@@ -79,6 +85,8 @@ final class Workspace {
         sshUser = defaults.string(forKey: "sshUser") ?? "admin"
         refreshSeconds = defaults.object(forKey: "refreshSeconds") as? Int ?? 10
         showMenuBar = defaults.bool(forKey: "showMenuBar")
+        expandStoppedMachines = defaults.object(forKey: "menuBar.expandStopped") as? Bool ?? true
+        showMenuBarHardware = defaults.bool(forKey: "menuBar.showHardware")
         selection = defaults.data(forKey: "lastSelection").flatMap { try? JSONDecoder().decode(MachineID.self, from: $0) }
     }
 

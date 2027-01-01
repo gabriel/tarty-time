@@ -46,11 +46,11 @@ struct MachineDetail: View {
             DetailGroup {
                 if let hardware = machine.hardware {
                     DetailRow("Processors", symbol: "cpu", color: .blue) {
-                        Text(hardware.cores == 1 ? "1 core" : "\(hardware.cores) cores")
+                        Text(hardware.processorDescription)
                     }
                     Divider()
                     DetailRow("Memory", symbol: "memorychip", color: .indigo) {
-                        Text(hardware.memoryMB.isMultiple(of: 1024) ? "\(hardware.memoryMB / 1024) GB" : "\(hardware.memoryMB) MB")
+                        Text(hardware.memoryDescription)
                     }
                     Divider()
                     DetailRow("Display", symbol: "display", color: .cyan) {
@@ -98,19 +98,8 @@ struct MachineDetail: View {
                 ProgressView().controlSize(.small)
                 Text(workspace.pendingActivity(for: machine)?.title ?? "Saving…").foregroundStyle(.secondary)
             } else if machine.canStart {
-                Menu {
-                    Button("In Window", systemImage: "macwindow") { workspace.start(machine, mode: .window) }
-                    Button("Headless", systemImage: "terminal") { workspace.start(machine, mode: .headless) }
-                    if machine.hardware?.system == "Linux" {
-                        Divider()
-                        Button("With ISO…", systemImage: "opticaldisc") { workspace.startInstaller(machine) }
-                    }
-                } label: {
-                    Label(startTitle, systemImage: "play.fill").frame(minWidth: 65)
-                } primaryAction: {
-                    workspace.start(machine)
-                }
-                .buttonStyle(.borderedProminent)
+                StartMachineMenu(workspace: workspace, machine: machine)
+                    .buttonStyle(.borderedProminent)
                 Button("Configure…") { workspace.sheet = .configure(machine) }
                     .disabled(!machine.canEdit)
             } else if machine.isRunning {
@@ -122,10 +111,32 @@ struct MachineDetail: View {
         }
         .frame(minHeight: 30)
     }
+}
 
-    private var startTitle: String {
+struct StartMachineMenu: View {
+    let workspace: Workspace
+    let machine: Machine
+    var compact = false
+
+    var body: some View {
         let action = machine.state == .suspended ? "Resume" : "Start"
-        return workspace.defaultMode == .headless ? "\(action) Headless" : action
+        let headless = workspace.defaultMode == .headless
+        Menu {
+            Button("In Window", systemImage: "macwindow") { workspace.start(machine, mode: .window) }
+            Button("Headless", systemImage: "terminal") { workspace.start(machine, mode: .headless) }
+            if !compact, machine.hardware?.system == "Linux" {
+                Divider()
+                Button("With ISO…", systemImage: "opticaldisc") { workspace.startInstaller(machine) }
+            }
+        } label: {
+            Label(headless && !compact ? "\(action) Headless" : action,
+                  systemImage: headless && compact ? "terminal" : "play.fill")
+                .frame(minWidth: compact ? nil : 65)
+        } primaryAction: {
+            workspace.start(machine)
+        }
+        .accessibilityLabel("\(action) \(machine.name) (\(workspace.defaultMode.title))")
+        .help("\(action) \(machine.name) (\(workspace.defaultMode.title))")
     }
 }
 

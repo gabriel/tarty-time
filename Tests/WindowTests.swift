@@ -97,7 +97,14 @@ import XCTest
         defer { window.close() }
         try await capture(window, "settings")
         let sidebar = try XCTUnwrap(findList(in: window.contentView))
-        XCTAssertGreaterThanOrEqual(sidebar.numberOfRows, 4)
+        XCTAssertGreaterThanOrEqual(sidebar.numberOfRows, 5)
+        sidebar.selectRowIndexes(IndexSet(integer: sidebar.selectedRow + 1), byExtendingSelection: false)
+        try await capture(window, "menu-bar-settings-off")
+        workspace.showMenuBar = true
+        workspace.showMenuBarHardware = true
+        window.setContentSize(CGSize(width: 660, height: 420))
+        try await capture(window, "menu-bar-settings")
+        window.setContentSize(CGSize(width: 740, height: 530))
         sidebar.selectRowIndexes(IndexSet(integer: sidebar.numberOfRows - 1), byExtendingSelection: false)
         try await capture(window, "updates")
         XCTAssertNil(fixture.defaults.object(forKey: UpdatePreferences.key))
@@ -107,6 +114,41 @@ import XCTest
         let unavailable = try await Fixture(machines: [], installed: false)
         defer { unavailable.clean() }
         try render(MissingTart(workspace: unavailable.workspace), size: CGSize(width: 760, height: 550), name: "setup")
+    }
+
+    func testMachinePanel() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.clean() }
+        let workspace = fixture.workspace
+        func snapshot(_ name: String, dark: Bool = false) throws -> CGFloat {
+            let view = MachinePanel(workspace: workspace)
+                .background(.background)
+                .environment(\.colorScheme, dark ? .dark : .light)
+            let size = NSHostingController(rootView: view).sizeThatFits(in: CGSize(width: 356, height: 1000))
+            XCTAssertEqual(size.width, 356)
+            XCTAssertLessThan(size.height, 480)
+            try render(view, size: size, name: name)
+            return size.height
+        }
+        let expanded = try snapshot("menu-bar")
+        workspace.expandStoppedMachines = false
+        workspace.showMenuBarHardware = true
+        let collapsed = try snapshot("menu-bar-dark", dark: true)
+        XCTAssertLessThan(collapsed, expanded)
+        workspace.expandStoppedMachines = true
+        workspace.defaultMode = .headless
+        await fixture.tart.setMachines((1...30).map { Fixture.local("Long virtual machine name for testing \($0)") })
+        await workspace.refresh()
+        _ = try snapshot("menu-bar-long")
+        await fixture.tart.failRefresh(TartError("Unavailable"))
+        await workspace.refresh()
+        _ = try snapshot("menu-bar-error")
+        await fixture.tart.failRefresh(nil)
+        await fixture.tart.setMachines([])
+        await workspace.refresh()
+        _ = try snapshot("menu-bar-empty")
+        let actions = await fixture.tart.executed
+        XCTAssertEqual(actions, [.version])
     }
 
     private func host(_ view: some View, size: CGSize) -> NSWindow {

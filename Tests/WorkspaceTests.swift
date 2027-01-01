@@ -102,6 +102,38 @@ final class Fixture {
 }
 
 @MainActor final class WorkspaceTests: XCTestCase {
+    func testMenuBarGroupsLocalMachinesIndependentlyOfSearch() async throws {
+        let unknown = Fixture.local("Unrecognized", state: .unknown)
+        let fixture = try await Fixture(machines: Fixture.samples + [unknown])
+        defer { fixture.clean() }
+        fixture.workspace.query = "Debian"
+        let inventory = MenuBarInventory(fixture.workspace.machines)
+        XCTAssertEqual(inventory.count, 5)
+        XCTAssertEqual(inventory.running.map(\.name), ["Ubuntu Server"])
+        XCTAssertEqual(inventory.other.map(\.name), ["Sequoia", "Unrecognized"])
+        XCTAssertEqual(inventory.stopped.map(\.name), ["macOS Tahoe", "Debian"])
+        XCTAssertEqual(fixture.workspace.selected?.name, "Debian")
+    }
+
+    func testMenuBarPreferencesSurviveHidingAndReopening() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.clean() }
+        let workspace = fixture.workspace
+        XCTAssertFalse(workspace.showMenuBar)
+        XCTAssertTrue(workspace.expandStoppedMachines)
+        XCTAssertFalse(workspace.showMenuBarHardware)
+        workspace.showMenuBar = true
+        workspace.expandStoppedMachines = false
+        workspace.showMenuBarHardware = true
+        workspace.showMenuBar = false
+        let restored = try Workspace(client: fixture.tart, store: fixture.store, defaults: fixture.defaults)
+        XCTAssertFalse(restored.showMenuBar)
+        restored.showMenuBar = true
+        XCTAssertFalse(restored.expandStoppedMachines)
+        XCTAssertTrue(restored.showMenuBarHardware)
+        XCTAssertTrue(fixture.defaults.bool(forKey: "showMenuBar"))
+    }
+
     func testResumeReattachesInstallerOnlyForTheSameSession() async throws {
         let vm = Fixture.local("Boot Linux", linux: true)
         let fixture = try await Fixture(machines: [vm])
