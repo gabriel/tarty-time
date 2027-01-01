@@ -4,9 +4,9 @@ node = "24.22.2"
 xcodegen = "2.46.0"
 
 [tools."http:project-kit"]
-version = "090668dde78866980c099422a194922ee459cb94"
+version = "e814ec8a26997a045cfe037f21aceac5457c10d9"
 url = "https://codeload.github.com/gabriel/project-kit/tar.gz/{{ version }}"
-checksum = "sha256:42c518c8b0de521289596751ef27653548b07e445190088eceacf3295a77bdcc"
+checksum = "sha256:5e2362988757fd31c447597288be4daa65777d1744c5cd760649152384f67efc"
 format = "tar.gz"
 strip_components = 1
 

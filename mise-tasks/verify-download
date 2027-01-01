@@ -1,0 +1,4 @@
+#!/bin/sh
+#MISE description="Compare the public feed and installer with a prepared VERSION"
+set -eu
+exec "${PROJECT_KIT_ROOT:+$PROJECT_KIT_ROOT/}project-kit" verify-download "$@"
