@@ -5,8 +5,10 @@ from contextlib import chdir
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -17,6 +19,17 @@ from xcode_release import check_sparkle_pin, package_lock
 
 
 class TartyTimeReleaseTests(unittest.TestCase):
+    def test_pinned_release_cli_and_ci_match(self):
+        tool = tomllib.loads(Path("mise.toml").read_text())["tools"]["http:project-kit"]
+        self.assertRegex(tool["version"], r"^[0-9a-f]{40}$")
+        self.assertRegex(tool["checksum"], r"^sha256:[0-9a-f]{64}$")
+        workflow = Path(".github/workflows/ci.yml").read_text()
+        self.assertIn("gabriel/project-kit/.github/workflows/runner-ci.yml@" + tool["version"], workflow)
+        # Exercise the generated task without contacting the production service.
+        result = subprocess.run(["mise-tasks/verify-download", "--help"],
+                                capture_output=True, text=True, check=True)
+        self.assertIn("verify-download", result.stdout)
+
     def test_installer_and_worker_use_the_same_feed(self):
         project = Project.load()
         check_sparkle_pin(package_lock(project.name))

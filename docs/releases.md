@@ -1,6 +1,6 @@
 # Mac releases
 
-TartyTime uses Project Kit's managed XcodeGen workflow. `release.toml` holds the public release configuration. Project Kit and the CI caller use the same Git revision. Change the revision and archive SHA-256 together. Review the [Project Kit release guide](https://github.com/gabriel/project-kit/blob/090668dde78866980c099422a194922ee459cb94/docs/mac-releases.md) before upgrading.
+TartyTime uses Project Kit's managed XcodeGen workflow. `release.toml` holds the public release configuration. Project Kit and the CI caller use the same Git revision. Change the revision and archive SHA-256 together. Review the [Project Kit release guide](https://github.com/gabriel/project-kit/blob/e814ec8a26997a045cfe037f21aceac5457c10d9/docs/mac-releases.md) before upgrading.
 
 ## Signing Mac
 
@@ -37,6 +37,16 @@ npm --prefix website run build
 Sign in to Wrangler and run `npm --prefix website run deploy` to publish a site change. Project Kit can also deploy the site after uploading a release if you set `TARTYTIME_DEPLOY_SITE=1` on the publish command. Regular releases only need new R2 objects. The page uses a HEAD request to show the current beta version and size.
 
 The Worker serves `/appcast.xml` byte-for-byte. It exposes only versioned TartyTime disk images under `/updates/`. The `/download/release` and `/download/beta` routes select the newest build in each channel and return 404 for an empty channel. `/download` prefers stable builds and falls back to the beta. The homepage links directly to the beta channel.
+
+### Verify the public download
+
+After deploying the Worker, Project Kit retries a missing public feed up to five times. A response with different bytes still fails immediately. If verification is interrupted after publication, recheck the latest version on a Mac with its trusted `dist/releases/VERSION` directory.
+
+```sh
+mise verify-download 0.1.0-beta.1
+```
+
+This compares the public feed, final download URL and disk image checksum against the prepared release. It needs no credentials and performs no uploads. Use the most recent version because every publication changes the signed feed.
 
 ### Adding a custom domain
 
