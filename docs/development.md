@@ -23,7 +23,8 @@ Run `mise trust mise.toml` and `mise install` first. Tart is optional for compil
 | Command | Coverage |
 | --- | --- |
 | `mise build` | Generate and build Debug, verify the signature and load the executable with `--version`. |
-| `mise test` | Run Core tests and hosted workspace tests. CI runs this after `mise build` on a macOS runner. |
+| `mise test` | Run Core, hosted workspace, update preference and release tests. CI runs this after `mise build` on a macOS runner. |
+| `mise test-release` | Check the release settings against the pinned Project Kit and run the Worker tests. Requires Node.js and no distribution credentials. |
 | `mise test-core` | Run only the Swift package tests. |
 | `mise test-ui` | Run all hosted tests with a graphical login. Write sample windows to `dist/tarty-ui`. |
 | `mise smoke` | Use the installed CLI to create, configure, rename, duplicate, export, import and delete small temporary Linux machines. |
@@ -67,6 +68,6 @@ After changing package requirements, run `mise resolve` and commit the updated X
 
 ## Local packages
 
-`mise package` stages `dist/Tarty.app` and `dist/Tarty.zip`. `mise beta` produces `dist/TartyBeta.zip`. Debug, release and beta use `dev.fritz.Tarty.debug`, `dev.fritz.Tarty` and `dev.fritz.Tarty.beta` respectively. Each staged app includes dependency notices and the package lock under `Contents/Resources/Licenses`. The staging script signs Sparkle’s nested helpers before signing the app and checks that the actual executable loads.
+`mise package` stages `dist/Tarty.app` and `dist/Tarty.zip`. `mise beta-local` produces `dist/TartyBeta.zip`. Debug, release and local beta use `dev.fritz.Tarty.debug`, `dev.fritz.Tarty` and `dev.fritz.Tarty.beta` respectively. Each staged app includes dependency notices and the package lock under `Contents/Resources/Licenses`. The staging script signs Sparkle’s nested helpers before signing the app and checks that the actual executable loads.
 
-Local packages use ad hoc signatures. They have no update feed. If both `MAC_DEVELOPER_ID` and `MAC_NOTARY_PROFILE` are set, `mise beta` signs with the Developer ID identity and requests notarization. A future [Project Kit release configuration](https://github.com/gabriel/project-kit/blob/main/docs/mac-releases.md) would switch `mise beta` to the shared publishing workflow. This checkout has no `release.toml` or publishing credentials.
+Local packages use ad hoc signatures and omit the feed. [Project Kit handles signed distributions](releases.md), including the Apple notarization profile, Sparkle signing and update verification. Use `mise trial-release VERSION BUILD` on the signing Mac for a private test. **Running `mise beta` without arguments publishes immediately from the merged tip of main.**

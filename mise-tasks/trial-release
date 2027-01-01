@@ -1,0 +1,4 @@
+#!/bin/sh
+#MISE description="Sign and notarize VERSION BUILD locally without publishing"
+set -eu
+exec "${PROJECT_KIT_ROOT:+$PROJECT_KIT_ROOT/}project-kit" trial-release "$@"
