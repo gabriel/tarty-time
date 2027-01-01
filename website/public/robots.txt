@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /download
+Disallow: /updates/
+Disallow: /appcast.xml

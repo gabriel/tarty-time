@@ -41,6 +41,7 @@ struct LibraryCommands: Commands {
             .keyboardShortcut("0", modifiers: [.command, .option])
         }
         CommandGroup(replacing: .help) {
+            Link("TartyTime Help", destination: URL(string: "https://tartytime.gabrielh-612.workers.dev/#start")!)
             Link("Tart Documentation", destination: URL(string: "https://tart.run/quick-start/")!)
         }
     }

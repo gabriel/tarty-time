@@ -86,7 +86,7 @@ final class Workspace {
         let defaults = UserDefaults.standard
         let executable = TartClient.locate(override: defaults.string(forKey: "tartPath") ?? "")
         let client = TartClient(executable: executable)
-        let folder = URL.applicationSupportDirectory.appending(path: Bundle.main.bundleIdentifier ?? "Tarty")
+        let folder = URL.applicationSupportDirectory.appending(path: Bundle.main.bundleIdentifier ?? "TartyTime")
         let store = try ProfileStore(url: folder.appending(path: "profiles.sqlite"), library: client.library)
         return try Workspace(client: client, store: store, defaults: defaults, homebrew: .current)
     }
@@ -346,7 +346,7 @@ final class Workspace {
         let latest = inventory.first { $0.id == machine.id }
         guard let latest, latest.directoryID == machine.directoryID, latest.state == machine.state,
               latest.hardware == machine.hardware, latest.diskGB == machine.diskGB else {
-            throw TartError("“\(machine.title)” changed outside Tarty. Review the refreshed library and try again.")
+            throw TartError("“\(machine.title)” changed outside TartyTime. Review the refreshed library and try again.")
         }
     }
 

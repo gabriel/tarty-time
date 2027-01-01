@@ -16,7 +16,7 @@
   </defs>
   <rect width="640" height="420" fill="url(#sky)"/>
   <text x="320" y="66" text-anchor="middle" font-family="Helvetica Neue" font-size="22"
-        font-weight="bold" fill="#292b65">Drag Tarty to Applications</text>
+        font-weight="bold" fill="#292b65">Drag TartyTime to Applications</text>
   <path d="M285 182h70m-17-17 17 17-17 17" fill="none" stroke="#654acb"
         stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
   <circle cx="320" cy="367" r="48" fill="#ffb461"/>

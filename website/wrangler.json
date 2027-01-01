@@ -1,18 +1,24 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "tarty",
+  "name": "tartytime",
   "compatibility_date": "2026-05-15",
   "main": "./worker.js",
   "workers_dev": true,
   "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/appcast.xml", "/download", "/download/*", "/updates/*"]
+  },
   "r2_buckets": [
     {
       "binding": "UPDATES",
-      "bucket_name": "tarty-updates"
+      "bucket_name": "tartytime-updates"
     }
   ],
   "vars": {
-    "APP_NAME": "Tarty",
-    "ORIGIN": "https://tarty.gabrielh-612.workers.dev"
+    "APP_NAME": "TartyTime",
+    "ORIGIN": "https://tartytime.gabrielh-612.workers.dev"
   }
 }

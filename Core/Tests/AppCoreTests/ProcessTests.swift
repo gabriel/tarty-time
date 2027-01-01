@@ -62,10 +62,10 @@ struct ProcessTests {
         #expect(start.duration(to: .now) < .seconds(5))
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["TARTY_SMOKE"] == "1"))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["TARTYTIME_SMOKE"] == "1"))
     func isolatedTartLibrary() async throws {
         let executable = try #require(TartClient.locate())
-        let root = URL.temporaryDirectory.appending(path: "Tarty Smoke \(UUID().uuidString)")
+        let root = URL.temporaryDirectory.appending(path: "TartyTime Smoke \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
         let client = TartClient(executable: executable, library: Library(home: root))

@@ -13,7 +13,7 @@ jobs:
     uses: gabriel/project-kit/.github/workflows/runner-ci.yml@090668dde78866980c099422a194922ee459cb94
     with:
       repository: ${{ github.repository }}
-      app: "Tarty"
+      app: "TartyTime"
       runner: macos-26
       tasks: mise
       swift-cache: true

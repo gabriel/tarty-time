@@ -20,7 +20,7 @@ run = "xcodegen generate"
 [tasks.dev]
 description = "Open the generated project in Xcode"
 depends = ["setup"]
-run = "open Tarty.xcodeproj"
+run = "open TartyTime.xcodeproj"
 
 [tasks.test]
 description = "Test Core, workspace, update preferences and release settings without opening windows"
@@ -30,15 +30,15 @@ set -e
 python3 -B scripts/packages.py test
 python3 -B scripts/packages.py mac -quiet -configuration Debug \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/mac \
-  -parallel-testing-enabled NO -only-testing:TartyTests/WorkspaceTests \
-  -only-testing:TartyTests/UpdatePreferencesTests CODE_SIGN_IDENTITY=- test
+  -parallel-testing-enabled NO -only-testing:TartyTimeTests/WorkspaceTests \
+  -only-testing:TartyTimeTests/UpdatePreferencesTests CODE_SIGN_IDENTITY=- test
 '''
 
 [tasks.test-release]
-description = "Check the Project Kit configuration and update Worker without credentials or publication"
+description = "Check the Project Kit configuration, website, and update Worker without credentials or publication"
 run = [
   "python3 -B scripts/test_release.py",
-  "node --test website/worker.test.js",
+  "node --test website/*.test.js",
 ]
 
 [tasks.test-core]
@@ -65,19 +65,19 @@ run = '''
 set -e
 python3 -B scripts/packages.py mac -quiet -configuration Debug \
   -destination 'generic/platform=macOS' -derivedDataPath .build/mac CODE_SIGN_IDENTITY=- build
-app=.build/mac/Build/Products/Debug/Tarty.app
+app=.build/mac/Build/Products/Debug/TartyTime.app
 codesign --verify --deep --strict "$app"
-"$app/Contents/MacOS/Tarty" --version
+"$app/Contents/MacOS/TartyTime" --version
 '''
 
 [tasks.beta-local]
-description = "Package a separate ad hoc TartyBeta.zip without updates or publishing"
+description = "Package a separate ad hoc TartyTimeBeta.zip without updates or publishing"
 depends = ["setup"]
 run = "bash scripts/package.sh beta"
 
 [tasks.smoke]
 description = "Exercise the installed Tart CLI in an empty temporary library"
-env = { TARTY_SMOKE = "1" }
+env = { TARTYTIME_SMOKE = "1" }
 run = "python3 -B scripts/packages.py test"
 
 [tasks.test-ui]
@@ -94,6 +94,6 @@ description = "Start, suspend, resume and stop a temporary headless Linux VM"
 run = "bash scripts/smoke-vm.sh"
 
 [tasks.package]
-description = "Package a local, ad hoc signed Release build in dist/Tarty.app and dist/Tarty.zip"
+description = "Package a local, ad hoc signed Release build in dist/TartyTime.app and dist/TartyTime.zip"
 depends = ["setup"]
 run = "bash scripts/package.sh"

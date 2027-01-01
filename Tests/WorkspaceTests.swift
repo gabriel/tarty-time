@@ -1,7 +1,7 @@
 import AppCore
 import Foundation
 import XCTest
-@testable import TartyApp
+@testable import TartyTimeApp
 
 actor SampleTart: TartServing {
     let library: Library
@@ -56,7 +56,7 @@ actor SampleTart: TartServing {
 
 @MainActor
 final class Fixture {
-    let root = URL.temporaryDirectory.appending(path: "Tarty-\(UUID().uuidString)")
+    let root = URL.temporaryDirectory.appending(path: "TartyTime-\(UUID().uuidString)")
     let defaults: UserDefaults
     let tart: SampleTart
     let workspace: Workspace
