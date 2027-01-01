@@ -23,7 +23,7 @@ public enum CloneSource: Equatable, Sendable {
     public var id: MachineID {
         switch self {
         case .machine(let machine): machine.id
-        case .image(let reference): MachineID(reference, source: .oci)
+        case .image(let reference): ImageReference(reference).id
         }
     }
 }

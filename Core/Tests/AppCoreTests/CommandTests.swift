@@ -29,6 +29,26 @@ struct CommandTests {
         #expect(throws: TartError.self) { try Validation.newName(vm().name.lowercased(), in: [vm()]) }
     }
 
+    @Test(arguments: [
+        "registry/path/:latest", "registry:port/path", "registry:70000/path", "registry:/path",
+        "host/a:b/c", "host/a::tag", "host/a:-bad", "host/a@digest", "host/a@sha256:",
+        "host/a:tag@sha256:abc", "host/_image", "host/a//b", "host/a:tag:tag",
+    ])
+    func rejectsMalformedImageReferences(_ image: String) {
+        #expect(throws: TartError.self) { try TartCommand.pull(image).arguments() }
+        #expect(throws: TartError.self) { try TartCommand.clone(.image(image), name: "VM").arguments() }
+    }
+
+    @Test func acceptsPortsNestedPathsTagsAndDigests() throws {
+        let repository = "registry-1.example.org:5000/team/my_vm"
+        let tagged = repository + ":v2.1-beta_3"
+        let digest = repository + "@sha256:" + String(repeating: "0123456789abcdef", count: 4)
+        for image in [repository, tagged, digest] { try Validation.image(image) }
+        #expect(CloneSource.image(repository).id == MachineID(repository + ":latest", source: .oci))
+        #expect(CloneSource.image(tagged).id == MachineID(tagged, source: .oci))
+        #expect(CloneSource.image(digest).id == MachineID(digest, source: .oci))
+    }
+
     @Test func passesAnArgumentVectorAndChecksShares() throws {
         let temp = URL.temporaryDirectory.appending(path: "Test 'one' \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: false)

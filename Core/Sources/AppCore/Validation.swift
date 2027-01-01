@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import RegexBuilder
 
 public enum Validation {
     static func isComponent(_ name: String) -> Bool {
@@ -19,11 +20,25 @@ public enum Validation {
     }
 
     public static func image(_ reference: String) throws {
-        let parts = reference.split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count >= 2, !reference.hasPrefix("-"),
-              parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
-              reference.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "/:._-@".contains($0)) }),
-              !parts[0].contains("@"), !reference.hasSuffix(":"), !reference.hasSuffix("@") else {
+        let component = /[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*/
+        let image = Regex {
+            /[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*(?::([0-9]+))?/
+            OneOrMore {
+                "/"
+                component
+            }
+            Optionally {
+                ChoiceOf {
+                    Regex {
+                        ":"
+                        component
+                    }
+                    /@sha256:[a-fA-F0-9]{64}/
+                }
+            }
+        }
+        guard let match = reference.wholeMatch(of: image),
+              match.1.map({ (UInt16($0) ?? 0) > 0 }) ?? true else {
             throw TartError("Enter a Tart image such as ghcr.io/cirruslabs/ubuntu:latest.")
         }
     }

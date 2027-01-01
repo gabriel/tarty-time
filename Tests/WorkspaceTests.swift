@@ -45,7 +45,8 @@ actor SampleTart: TartServing {
                 self.nextExitState = nil
             }
         case .remove(let vm): inventory.removeAll { $0.id == vm.id }
-        case .pull:
+        case .pull(let reference):
+            if inventory.contains(where: { $0.id == MachineID(reference + ":latest", source: .oci) }) { return "" }
             progress("Receiving layers")
             try await Task.sleep(for: .seconds(20))
         default: break
@@ -300,5 +301,20 @@ final class Fixture {
         XCTAssertFalse(workspace.hasActiveWork)
         workspace.clearFinished()
         XCTAssertTrue(workspace.activities.isEmpty)
+    }
+
+    func testUntaggedPullReservesAndSelectsTheLatestTag() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.clean() }
+        let workspace = fixture.workspace
+        let image = try XCTUnwrap(workspace.machines.first { !$0.isLocal })
+        let repository = String(image.name.dropLast(":latest".count))
+        let pull = try XCTUnwrap(workspace.perform(.pull(repository)))
+        XCTAssertTrue(workspace.busy(image))
+        XCTAssertNil(workspace.perform(.pull(image.name)))
+        XCTAssertNil(workspace.perform(.clone(.image(image.name), name: "New VM")))
+        await pull.task?.value
+        XCTAssertEqual(pull.phase, .completed)
+        XCTAssertEqual(workspace.selected, image)
     }
 }

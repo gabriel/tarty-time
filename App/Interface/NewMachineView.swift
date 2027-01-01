@@ -46,7 +46,8 @@ struct NewMachineView: View {
     }
 
     private var source: CloneSource {
-        if let image = workspace.machines.first(where: { $0.name == reference && !$0.isLocal }) {
+        let id = ImageReference(reference).id
+        if let image = workspace.machines.first(where: { $0.id == id }) {
             return .machine(image)
         }
         return .image(reference)

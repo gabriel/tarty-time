@@ -69,6 +69,13 @@ public struct ImageReference: Equatable, Sendable {
 
     public init(_ text: String) { self.text = text }
 
+    /// Tart lists an implicit tag as ":latest". A registry port isn't a tag.
+    public var id: MachineID {
+        let component = text.split(separator: "/", omittingEmptySubsequences: false).last ?? ""
+        let explicit = component.contains(":") || component.contains("@")
+        return MachineID(explicit ? text : text + ":latest", source: .oci)
+    }
+
     public var title: String {
         let component = text.split(separator: "/").last ?? Substring(text)
         return String(component.prefix { $0 != ":" && $0 != "@" })
