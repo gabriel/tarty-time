@@ -108,11 +108,14 @@ public enum TartCommand: Equatable, Sendable {
             guard let current = machine.hardware else { throw TartError("Couldn’t read the VM configuration.") }
             var args = ["set"]
             if current.cores != hardware.cores {
-                guard (1...65535).contains(hardware.cores) else { throw TartError("Enter a valid number of CPU cores.") }
+                let range = current.coreRange
+                guard range.contains(hardware.cores) else {
+                    throw TartError("Choose between \(range.lowerBound) and \(range.upperBound) CPU cores.")
+                }
                 args += ["--cpu", String(hardware.cores)]
             }
             if current.memoryMB != hardware.memoryMB {
-                let range = Validation.memoryRangeMB
+                let range = current.memoryRangeMB
                 guard range.contains(hardware.memoryMB) else {
                     throw TartError("Enter a memory size between \(range.lowerBound) and \(range.upperBound) MB.")
                 }

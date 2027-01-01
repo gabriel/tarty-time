@@ -1,12 +1,8 @@
 import Foundation
 import Network
 import RegexBuilder
-import Virtualization
 
 public enum Validation {
-    public static let memoryRangeMB = Int(VZVirtualMachineConfiguration.minimumAllowedMemorySize / 1_048_576)
-        ... Int(VZVirtualMachineConfiguration.maximumAllowedMemorySize / 1_048_576)
-
     static func isComponent(_ name: String) -> Bool {
         !name.isEmpty && name != "." && name != ".." && !name.contains("/") &&
             name.rangeOfCharacter(from: .controlCharacters) == nil

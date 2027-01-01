@@ -63,6 +63,43 @@ struct LibraryTests {
         #expect(try library.decode(duplicate).count == 1)
     }
 
+    @Test func restoreMinimumsApplyToMacGuestsButNotLinuxDefaults() throws {
+        defer { try? FileManager.default.removeItem(at: library.home) }
+        for os in ["darwin", "linux"] {
+            let directory = try #require(library.directory(for: MachineID(os)))
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let config = """
+            {"os":"\(os)","cpuCount":4,"cpuCountMin":2,"memorySize":8589934592,
+             "memorySizeMin":4294967296,"macAddress":"00:11:22:33:44:55"}
+            """
+            try Data(config.utf8).write(to: directory.appending(path: "config.json"))
+            let list = Data("""
+            [{"Name":"\(os)","Source":"local","State":"stopped"}]
+            """.utf8)
+            let machine = try #require(library.decode(list).first)
+            let current = try #require(machine.hardware)
+            var proposed = current
+            proposed.cores = 2
+            proposed.memoryMB = 4096
+            _ = try TartCommand.configure(machine, hardware: proposed, diskGB: nil).arguments()
+            if os == "darwin" {
+                proposed.cores = 1
+                #expect(throws: TartError.self) {
+                    try TartCommand.configure(machine, hardware: proposed, diskGB: nil).arguments()
+                }
+                proposed.cores = 2
+                proposed.memoryMB = 4095
+                #expect(throws: TartError.self) {
+                    try TartCommand.configure(machine, hardware: proposed, diskGB: nil).arguments()
+                }
+            } else {
+                proposed.cores = 1
+                proposed.memoryMB = 512
+                _ = try TartCommand.configure(machine, hardware: proposed, diskGB: nil).arguments()
+            }
+        }
+    }
+
     @Test func splitsRegistryPortsTagsAndDigests() {
         let tagged = ImageReference("host:8080/group/ubuntu:24.04")
         #expect(tagged.title == "ubuntu")

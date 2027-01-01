@@ -1,4 +1,5 @@
 import Foundation
+import Virtualization
 
 public struct TartError: LocalizedError, Equatable, Sendable {
     public let message: String
@@ -111,6 +112,18 @@ public struct Display: Decodable, Equatable, Sendable {
 }
 
 public struct Hardware: Equatable, Sendable {
+    public private(set) var minimumCores = VZVirtualMachineConfiguration.minimumAllowedCPUCount
+    public private(set) var minimumMemoryMB = Int(VZVirtualMachineConfiguration.minimumAllowedMemorySize / 1_048_576)
+
+    public var coreRange: ClosedRange<Int> {
+        minimumCores...max(minimumCores, cores, ProcessInfo.processInfo.processorCount)
+    }
+
+    public var memoryRangeMB: ClosedRange<Int> {
+        let limit = Int(VZVirtualMachineConfiguration.maximumAllowedMemorySize / 1_048_576)
+        return minimumMemoryMB...max(minimumMemoryMB, limit)
+    }
+
     public let system: String
     public var cores: Int
     public var memoryMB: Int
@@ -137,6 +150,8 @@ public struct Hardware: Equatable, Sendable {
     static func load(from directory: URL) throws -> Hardware {
         struct Configuration: Decodable {
             let os: String?
+            let cpuCountMin: Int?
+            let memorySizeMin: Int?
             let cpuCount: Int
             let memorySize: Int
             let macAddress: String
@@ -152,12 +167,21 @@ public struct Hardware: Equatable, Sendable {
         case "darwin", "macos", nil: "macOS"
         default: config.os ?? "Unknown"
         }
-        return Hardware(
+        var hardware = Hardware(
             system: system, cores: config.cpuCount, memoryMB: config.memorySize / 1_048_576,
             display: config.display ?? Display(width: 1024, height: 768),
             displayRefit: config.displayRefit ?? false, macAddress: config.macAddress,
             diskFormat: config.diskFormat ?? "raw"
         )
+        // Tart records the restore image's requirements for macOS. Linux
+        // configurations also contain these fields but permit smaller guests.
+        if system == "macOS" {
+            hardware.minimumCores = max(hardware.minimumCores, config.cpuCountMin ?? 0)
+            if let bytes = config.memorySizeMin, bytes > 0 {
+                hardware.minimumMemoryMB = max(hardware.minimumMemoryMB, (bytes - 1) / 1_048_576 + 1)
+            }
+        }
+        return hardware
     }
 }
 

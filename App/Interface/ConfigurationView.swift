@@ -90,9 +90,9 @@ struct ConfigurationView: View {
 
     @ViewBuilder private var hardwareSettings: some View {
         Section("Resources") {
-            FormStepper("CPU cores", value: $hardware.cores, in: 1...max(hardware.cores, ProcessInfo.processInfo.processorCount))
+            FormStepper("CPU cores", value: $hardware.cores, in: machine.hardware?.coreRange ?? hardware.coreRange)
             FormRow("Memory") {
-                NumberControl(label: "Memory in MB", text: $memory, range: Validation.memoryRangeMB, step: 512, unit: "MB")
+                NumberControl(label: "Memory in MB", text: $memory, range: hardware.memoryRangeMB, step: 512, unit: "MB")
             }
             if let current = machine.diskGB {
                 FormRow("Disk capacity", subtitle: "Capacity can only increase.") {
