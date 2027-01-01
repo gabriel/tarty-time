@@ -8,6 +8,9 @@ actor SampleTart: TartServing {
     let executable: URL?
     private(set) var inventory: [Machine]
     private(set) var executed: [TartCommand] = []
+    private(set) var reads = 0
+    private var version = "2.43.0"
+    var actions: [TartCommand] { executed.filter { $0 != .version } }
     var readError: TartError?
     var failingAction = false
     private var nextExitState: MachineState?
@@ -20,11 +23,13 @@ actor SampleTart: TartServing {
 
     func list() throws -> [Machine] {
         try Task.checkCancellation()
+        reads += 1
         if let readError { throw readError }
         return inventory
     }
 
     func setMachines(_ rows: [Machine]) { inventory = rows }
+    func setVersion(_ version: String) { self.version = version }
     func failRefresh(_ error: TartError?) { readError = error }
     func failAction() { failingAction = true }
     func endNextSession(_ state: MachineState) { nextExitState = state }
@@ -33,7 +38,7 @@ actor SampleTart: TartServing {
         executed.append(command)
         if failingAction { throw TartError("Failed for testing") }
         switch command {
-        case .version: return "2.43.0"
+        case .version: return version
         case .ip: return "192.0.2.24"
         case .checkAgent: return "connected"
         case .create(let name, .linux, _):
@@ -67,7 +72,7 @@ final class Fixture {
                 accessed: Date(timeIntervalSince1970: 1_790_121_600),
                 hardware: Hardware(system: linux ? "Linux" : "macOS", cores: linux ? 2 : 6,
                                    memoryMB: linux ? 4096 : 8192, display: Display(width: 1920, height: 1080),
-                                   macAddress: "02:00:00:00:00:01"),
+                                   macAddress: "02:00:00:00:00:01", hasMachineIdentifier: linux),
                 directoryID: directory ?? name)
     }
 
@@ -102,6 +107,60 @@ final class Fixture {
 }
 
 @MainActor final class WorkspaceTests: XCTestCase {
+    func testVersionChangeBlocksUnsupportedActionsAndRecoversOnRefresh() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.clean() }
+        let workspace = fixture.workspace
+        let selected = try XCTUnwrap(workspace.selected)
+        let create = TartCommand.create("Test", installer: .linux, diskGB: 1)
+        await fixture.tart.setVersion("2.39.0")
+        await workspace.refresh()
+        XCTAssertTrue(workspace.loaded)
+        XCTAssertNil(workspace.libraryError)
+        XCTAssertNotNil(workspace.version?.readOnlyReason)
+        XCTAssertFalse(workspace.available)
+        XCTAssertEqual(workspace.selected, selected)
+        XCTAssertNil(workspace.perform(.remove(selected)))
+
+        await fixture.tart.setVersion("2.42.0")
+        await workspace.refresh()
+        XCTAssertTrue(workspace.available)
+        XCTAssertNotNil(workspace.version?.notice)
+        XCTAssertNil(workspace.perform(create))
+        XCTAssertTrue(workspace.activities.isEmpty)
+        let reads = await fixture.tart.reads
+
+        await fixture.tart.setVersion("3.0.0")
+        await workspace.refresh()
+        XCTAssertEqual(workspace.version?.description, "3.0.0")
+        XCTAssertTrue(workspace.libraryError?.contains("3.0.0") == true)
+        XCTAssertEqual(workspace.selected, selected)
+        XCTAssertFalse(workspace.available)
+        XCTAssertNil(workspace.perform(.remove(selected)))
+        let blockedReads = await fixture.tart.reads
+        let actions = await fixture.tart.actions
+        XCTAssertEqual(blockedReads, reads)
+        XCTAssertTrue(actions.isEmpty)
+
+        await fixture.tart.setVersion("2.100.0")
+        await workspace.refresh()
+        XCTAssertTrue(workspace.available)
+        XCTAssertNil(workspace.version?.notice)
+        XCTAssertNil(workspace.libraryError)
+        XCTAssertEqual(workspace.selected, selected)
+    }
+
+    func testMissingDirectoryIdentityCannotAuthorizeDeletion() async throws {
+        let vm = Machine(id: .init("Moved"), state: .stopped, diskGB: 5, allocatedGB: 1)
+        let fixture = try await Fixture(machines: [vm])
+        defer { fixture.clean() }
+        let removal = try XCTUnwrap(fixture.workspace.perform(.remove(vm)))
+        await removal.task?.value
+        XCTAssertEqual(removal.phase, .failed)
+        let actions = await fixture.tart.actions
+        XCTAssertTrue(actions.isEmpty)
+    }
+
     func testResumeReattachesInstallerOnlyForTheSameSession() async throws {
         let vm = Fixture.local("Boot Linux", linux: true)
         let fixture = try await Fixture(machines: [vm])
@@ -120,7 +179,7 @@ final class Fixture {
         await fixture.tart.endNextSession(.stopped)
         workspace.start(suspended)
         await workspace.activities.first?.task?.value
-        let actions = await fixture.tart.executed
+        let actions = await fixture.tart.actions
         XCTAssertEqual(actions.last, .run(suspended, mode: .window, options: RunOptions(), iso: iso))
         XCTAssertEqual(workspace.selected?.state, .stopped)
         XCTAssertNil(workspace.installer(for: suspended))
@@ -157,8 +216,8 @@ final class Fixture {
         await launch.task?.value
         let created = try XCTUnwrap(workspace.selected)
         XCTAssertEqual(created.name, "Test Linux")
-        let actions = await fixture.tart.executed
-        XCTAssertEqual(actions, [.version, command, .run(created, mode: .window, options: RunOptions(), iso: iso)])
+        let actions = await fixture.tart.actions
+        XCTAssertEqual(actions, [command, .run(created, mode: .window, options: RunOptions(), iso: iso)])
     }
 
     func testSearchNeverTargetsAHiddenVM() async throws {
@@ -191,8 +250,8 @@ final class Fixture {
         await copy.task?.value
         XCTAssertFalse(workspace.busy(machine))
         XCTAssertEqual(copy.phase, .completed)
-        let actions = await fixture.tart.executed
-        XCTAssertEqual(actions, [.version, .clone(.machine(machine), name: "Copy")])
+        let actions = await fixture.tart.actions
+        XCTAssertEqual(actions, [.clone(.machine(machine), name: "Copy")])
     }
 
     func testReplacementWhileNamingACopyCannotBecomeItsSource() async throws {
@@ -205,8 +264,8 @@ final class Fixture {
         let copy = try XCTUnwrap(workspace.perform(.clone(.machine(original), name: "Copy")))
         await copy.task?.value
         XCTAssertEqual(copy.phase, .failed)
-        let actions = await fixture.tart.executed
-        XCTAssertEqual(actions, [.version])
+        let actions = await fixture.tart.actions
+        XCTAssertTrue(actions.isEmpty)
     }
 
     func testPreservesSelectionAndRowsOnErrorThenSelectsAfterRemoval() async throws {

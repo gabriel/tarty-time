@@ -27,7 +27,9 @@ struct MachineDetail: View {
                 .foregroundStyle(.secondary)
                 .accessibilityElement(children: .combine)
             }
-            controls.controlSize(.large).padding(.top, 4).disabled(workspace.busy(machine))
+            if workspace.available {
+                controls.controlSize(.large).padding(.top, 4).disabled(workspace.busy(machine))
+            }
             if let installer = workspace.installer(for: machine) {
                 Label(installer.lastPathComponent, systemImage: "opticaldisc")
                     .font(.callout).foregroundStyle(.secondary)
@@ -36,7 +38,7 @@ struct MachineDetail: View {
             }
         }
 
-        if machine.isRunning {
+        if machine.isRunning && workspace.available && machine.directoryID != nil {
             ConnectionView(workspace: workspace, machine: machine)
                 .id(machine.directoryID)
         }
@@ -97,6 +99,12 @@ struct MachineDetail: View {
             if workspace.busy(machine) {
                 ProgressView().controlSize(.small)
                 Text(workspace.pendingActivity(for: machine)?.title ?? "Saving…").foregroundStyle(.secondary)
+            } else if machine.directoryID == nil {
+                Label("Couldn’t verify the VM’s location. Check the Tart library in Settings.", systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+            } else if machine.state == .unknown {
+                Label("Tart didn’t report a known state. Refresh the library before making changes.", systemImage: "exclamationmark.triangle")
+                    .font(.callout)
             } else if machine.canStart {
                 Menu {
                     Button("In Window", systemImage: "macwindow") { workspace.start(machine, mode: .window) }
@@ -147,7 +155,7 @@ struct ImageDetail: View {
                 workspace.sheet = .clone(machine)
             }
             .controlSize(.large).buttonStyle(.borderedProminent)
-            .disabled(workspace.busy(machine))
+            .disabled(!workspace.available || workspace.busy(machine))
         }
         DetailGroup {
             DetailRow("Registry", symbol: "network", color: .blue) { Text(image.registry) }

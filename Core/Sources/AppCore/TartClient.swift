@@ -5,19 +5,26 @@ public typealias CommandProgress = @Sendable (String) -> Void
 public protocol TartServing: Sendable {
     var library: Library { get }
     var executable: URL? { get }
+    func detectedVersion() async throws -> TartVersion
     func list() async throws -> [Machine]
     func execute(_ command: TartCommand, progress: @escaping CommandProgress) async throws -> String
 }
 
 public extension TartServing {
+    func detectedVersion() async throws -> TartVersion {
+        try await TartVersion(execute(.version))
+    }
+
     func execute(_ command: TartCommand) async throws -> String {
         try await execute(command, progress: { _ in })
     }
 }
 
-public struct TartClient: TartServing {
-    public let library: Library
-    public let executable: URL?
+public actor TartClient: TartServing {
+    public nonisolated let library: Library
+    public nonisolated let executable: URL?
+    private typealias Installation = (binary: Binary, version: TartVersion)
+    private var cached: Installation?
 
     public init(executable: URL?, library: Library = .current) {
         self.executable = executable
@@ -42,25 +49,78 @@ public struct TartClient: TartServing {
         return nil
     }
 
+    public func detectedVersion() async throws -> TartVersion {
+        try await checkedInstallation().version
+    }
+
     public func list() async throws -> [Machine] {
-        let output = try await execute(.list)
+        let (binary, version) = try await checkedInstallation()
+        let output = try await run(.list, at: binary.url, version: version)
         do {
             return try library.decode(Data(output.utf8))
         } catch is DecodingError {
-            throw TartError("Couldn’t read the output of tart list. Check the Tart version in Settings.")
+            throw TartError("Tart \(version) returned unexpected data from “tart list --format json”. Check for a TartyTime update or choose another copy in Settings → Tart.")
         }
     }
 
     public func execute(_ command: TartCommand, progress: @escaping CommandProgress) async throws -> String {
+        let (binary, version) = try await checkedInstallation()
+        if command == .version { return version.description }
+        return try await run(command, at: binary.url, version: version, progress: progress)
+    }
+
+    private func checkedInstallation() async throws -> Installation {
         guard let executable else { throw TartError("Choose the Tart executable in Settings.") }
+        let binary = try Binary(executable)
+        if let cached, cached.binary == binary { return cached }
+        let output: String
+        do {
+            output = try await run(.version, at: binary.url)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw TartError("Couldn’t run “tart --version”. Check the executable in Settings → Tart. \(error.localizedDescription)")
+        }
+        guard try Binary(executable) == binary else {
+            throw TartError("Tart changed while checking its version. Refresh the library and try again.")
+        }
+        let installation = (binary, try TartVersion(output))
+        cached = installation
+        return installation
+    }
+
+    private func run(_ command: TartCommand, at executable: URL, version: TartVersion? = nil,
+                     progress: CommandProgress? = nil) async throws -> String {
         var environment = ProcessInfo.processInfo.environment
         environment["TART_HOME"] = library.home.path
         environment["TART_NO_AUTO_PRUNE"] = "1"
         environment["NO_COLOR"] = "1"
         environment["PATH"] = (environment["PATH"] ?? "/usr/bin:/bin") + ":/opt/homebrew/bin:/usr/local/bin"
         return try await CommandRunner.run(
-            executable: executable, arguments: command.arguments(), environment: environment,
+            executable: executable, arguments: command.arguments(for: version), environment: environment,
             timeout: command.timeout, progress: command.isTransfer ? progress : nil
         )
+    }
+
+    /// Homebrew can retarget its symlink while the app is open. Run the
+    /// resolved executable we checked and invalidate the probe on replacement.
+    private struct Binary: Equatable {
+        let url: URL
+        let device: dev_t
+        let inode: ino_t
+        let seconds: Int
+        let nanoseconds: Int
+
+        init(_ executable: URL) throws {
+            url = executable.resolvingSymlinksInPath()
+            var info = stat()
+            guard stat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG else {
+                throw TartError("Couldn’t find Tart. Choose the executable in Settings → Tart.")
+            }
+            device = info.st_dev
+            inode = info.st_ino
+            seconds = info.st_mtimespec.tv_sec
+            nanoseconds = info.st_mtimespec.tv_nsec
+        }
     }
 }

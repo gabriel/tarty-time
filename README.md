@@ -17,6 +17,8 @@ Use an Apple silicon Mac with macOS 15 or later. Open the disk image and drag Ta
 
 Open TartyTime and choose an existing Tart installation or install Tart with Homebrew from the setup screen. The [Tart quick start](https://tart.run/quick-start/) also covers manual installation, available images and guest access.
 
+**We recommend Tart 2.43.0 or newer in the 2.x series.** TartyTime can manage machines starting with 2.40.0. Some actions require later safeguards against overwriting a VM. With Tart 2.6.1 through 2.39.x, TartyTime opens the library read-only to protect saved startup and folder settings. Check the detected version or choose another copy under **Settings → Tart**. See [Tart compatibility](docs/development.md#tart-compatibility) for individual features and macOS requirements.
+
 To build a local copy, install [mise](https://mise.jdx.dev/) and select Xcode with Swift 6.3 or later. Run these commands from the checkout.
 
 ```sh

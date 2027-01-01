@@ -41,7 +41,7 @@ public struct Machine: Identifiable, Equatable, Sendable {
     public var isRunning: Bool { isLocal && state == .running }
     public var canStart: Bool { isLocal && (state == .stopped || state == .suspended) }
     public var canEdit: Bool { isLocal && state == .stopped && hardware != nil }
-    public var canRemove: Bool { !isLocal || state == .stopped }
+    public var canRemove: Bool { state == .stopped }
     public var title: String { isLocal ? name : ImageReference(name).title }
 
     public init(
@@ -111,10 +111,11 @@ public struct Hardware: Equatable, Sendable {
     public var displayRefit: Bool
     public let macAddress: String
     public let diskFormat: String
+    let hasMachineIdentifier: Bool
 
     public init(
         system: String, cores: Int, memoryMB: Int, display: Display,
-        displayRefit: Bool = false, macAddress: String, diskFormat: String = "raw"
+        displayRefit: Bool = false, macAddress: String, diskFormat: String = "raw", hasMachineIdentifier: Bool = false
     ) {
         self.system = system
         self.cores = cores
@@ -123,12 +124,14 @@ public struct Hardware: Equatable, Sendable {
         self.displayRefit = displayRefit
         self.macAddress = macAddress
         self.diskFormat = diskFormat
+        self.hasMachineIdentifier = hasMachineIdentifier
     }
 
     /// Opening a VM through 'tart get' updates its access date. Read only these
     /// fields during refresh and let 'tart set' handle every configuration write.
     static func load(from directory: URL) throws -> Hardware {
         struct Configuration: Decodable {
+            let version: Int?
             let os: String?
             let cpuCount: Int
             let memorySize: Int
@@ -136,20 +139,31 @@ public struct Hardware: Equatable, Sendable {
             let display: Display?
             let displayRefit: Bool?
             let diskFormat: String?
+            let machineIdentifier: String?
         }
 
         let data = try Data(contentsOf: directory.appending(path: "config.json"))
         let config = try JSONDecoder().decode(Configuration.self, from: data)
+        // This file is a read-only optimization, not the inventory contract.
+        // Leave editing unavailable if Tart changes its schema or units.
+        let display = config.display ?? Display(width: 1024, height: 768)
+        guard config.version == nil || config.version == 1,
+              config.cpuCount > 0, config.memorySize >= 1_048_576,
+              config.diskFormat == nil || config.diskFormat == "raw" || config.diskFormat == "asif",
+              display.width > 0, display.height > 0,
+              display.unit == nil || display.unit == "px" || display.unit == "pt",
+              display.pixelsPerInch.map({ $0 > 0 }) ?? true else {
+            throw TartError("Unsupported Tart hardware configuration.")
+        }
         let system: String = switch config.os?.lowercased() {
         case "linux": "Linux"
         case "darwin", "macos", nil: "macOS"
-        default: config.os ?? "Unknown"
+        default: throw TartError("Unsupported Tart guest operating system.")
         }
         return Hardware(
             system: system, cores: config.cpuCount, memoryMB: config.memorySize / 1_048_576,
-            display: config.display ?? Display(width: 1024, height: 768),
-            displayRefit: config.displayRefit ?? false, macAddress: config.macAddress,
-            diskFormat: config.diskFormat ?? "raw"
+            display: display, displayRefit: config.displayRefit ?? (system == "macOS"), macAddress: config.macAddress,
+            diskFormat: config.diskFormat ?? "raw", hasMachineIdentifier: config.machineIdentifier != nil
         )
     }
 }
@@ -172,21 +186,28 @@ public struct Library: Sendable {
 
     public func decode(_ data: Data) throws -> [Machine] {
         let rows = try JSONDecoder().decode([ListRow].self, from: data)
-        var seen = Set<MachineID>()
-        return try rows.compactMap { row in
-            guard let source = Source(rawValue: row.source.lowercased()) else { return nil }
-            let id = MachineID(row.name, source: source)
-            guard seen.insert(id).inserted else { return nil }
-            if source == .local && !Validation.isComponent(row.name) {
+        var seen = [MachineID: MachineState]()
+        let machines: [Machine] = try rows.compactMap { row in
+            guard let id = row.id else { return nil }
+            if let previous = seen.updateValue(row.state, forKey: id) {
+                guard previous == row.state else { throw TartError("Tart reported conflicting VM states. Refresh the library.") }
+                return nil
+            }
+            if id.source == .local && !Validation.isComponent(id.name) {
                 throw TartError("Tart returned an invalid local machine name.")
             }
             let directory = directory(for: id)
+            let directoryID = directory.flatMap(Self.directoryID)
             return Machine(
                 id: id, state: row.state, diskGB: row.disk, allocatedGB: row.size,
-                accessed: row.accessed, hardware: directory.flatMap { try? Hardware.load(from: $0) },
-                directoryID: directory.flatMap(Self.directoryID)
+                accessed: row.accessed, hardware: directoryID == nil ? nil : directory.flatMap { try? Hardware.load(from: $0) },
+                directoryID: directoryID
             )
         }
+        guard rows.isEmpty || !machines.isEmpty else {
+            throw TartError("Tart reported only unrecognized library sources. Check for a TartyTime update or choose another copy in Settings → Tart.")
+        }
+        return machines
     }
 
     static func directoryID(_ url: URL) -> String? {
@@ -198,8 +219,7 @@ public struct Library: Sendable {
 }
 
 private struct ListRow: Decodable {
-    let name: String
-    let source: String
+    let id: MachineID?
     let state: MachineState
     let disk: Int?
     let size: Int?
@@ -212,21 +232,36 @@ private struct ListRow: Decodable {
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        name = try values.decode(String.self, forKey: .name)
-        source = try values.decode(String.self, forKey: .source)
-        let status = try values.decodeIfPresent(String.self, forKey: .state)
-        let running = try values.decodeIfPresent(Bool.self, forKey: .running)
-        if running == true {
-            state = .running
-        } else if let status {
-            state = MachineState(rawValue: status.lowercased()) ?? .unknown
+        let source = try values.decode(String.self, forKey: .source)
+        id = try Source(rawValue: source.lowercased()).map { source in
+            MachineID(try values.decode(String.self, forKey: .name), source: source)
+        }
+
+        // Running is deprecated and false for both suspended and stopped VMs.
+        // A missing, contradictory or new state must never authorize deletion.
+        let running = try? values.decode(Bool.self, forKey: .running)
+        if !values.contains(.state) {
+            state = running == true ? .running : .unknown
+        } else if let status = try? values.decode(String.self, forKey: .state),
+                  let reported = MachineState(rawValue: status.lowercased()),
+                  !values.contains(.running) || running == (reported == .running) {
+            state = reported
         } else {
-            state = running == false ? .stopped : .unknown
+            state = .unknown
         }
         // ASIF disks may report an unavailable capacity while the guest owns the disk.
-        disk = try? values.decode(Int.self, forKey: .disk)
-        size = try? values.decode(Int.self, forKey: .size)
+        func gigabytes(_ key: CodingKeys) -> Int? {
+            if let value = try? values.decode(Int.self, forKey: key), value >= 0 { return value }
+            guard let text = try? values.decode(String.self, forKey: key),
+                  text.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+            return Int(text)
+        }
+        disk = gigabytes(.disk)
+        size = gigabytes(.size)
         let timestamp = try? values.decode(String.self, forKey: .accessed)
-        accessed = timestamp.flatMap { try? Date($0, strategy: .iso8601) }
+        accessed = timestamp.flatMap {
+            (try? Date($0, strategy: .iso8601)) ??
+                (try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
+        }
     }
 }

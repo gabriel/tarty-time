@@ -76,12 +76,15 @@ struct TartyTimeSettings: View {
     private var tart: some View {
         SettingsForm {
             Section {
-                SettingsRow("Tart", subtitle: workspace.version.isEmpty ? "Version unavailable" : "Version \(workspace.version)") {
+                SettingsRow("Tart", subtitle: workspace.version.map { "Version \($0.description)" } ?? "Version unavailable") {
                     Button("Choose…") { workspace.chooseTart() }
                         .disabled(!workspace.canChangeExecutable)
                 }
                 if let url = workspace.client.executable {
                     Text(url.path).textSelection(.enabled).font(.system(.callout, design: .monospaced))
+                }
+                if let notice = workspace.version?.notice {
+                    Label(notice, systemImage: "exclamationmark.triangle").font(.callout)
                 }
                 if !workspace.customPath.isEmpty {
                     Button("Use Automatic Detection") { workspace.setExecutable("") }

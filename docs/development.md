@@ -28,6 +28,7 @@ Run `mise trust mise.toml` and `mise install` first. Tart is optional for compil
 | `mise test` | Run Core, hosted workspace, update preference and release tests. CI runs this after `mise build` on a macOS runner. |
 | `mise test-release` | Check the release settings against the pinned Project Kit and run the website and Worker tests. Requires Node.js and no distribution credentials. |
 | `mise test-core` | Run only the Swift package tests. |
+| `mise test-tart` | Download and verify pinned Tart releases and exercise their CLI against disposable libraries. CI runs this separately. |
 | `mise test-ui` | Run all hosted tests with a graphical login. Write sample windows to `dist/tartytime-ui`. |
 | `mise smoke` | Use the installed CLI to create, configure, rename, duplicate, export, import and delete small temporary Linux machines. |
 | `mise smoke-vm` | Boot a temporary host-only ARM64 Linux VM, suspend, resume, stop and remove it. Requires virtualization support. |
@@ -68,6 +69,25 @@ TART_HOME="$scratch/Library" dist/TartyTime.app/Contents/MacOS/TartyTime
 [SwiftDepot](https://github.com/gabriel/swift-depot) restores the graph in `.build/swiftdepot` with a shared download cache in `~/Library/Caches/swiftdepot`. Set `SWIFTDEPOT_CACHE` to use a different cache. After an online build and test, try `SWIFTDEPOT_OFFLINE=1 mise build` with the same toolchain. `PROJECT_KIT_SWIFTDEPOT=0 mise build` uses Xcode’s package resolver directly.
 
 After changing package requirements, run `mise resolve` and commit the updated Xcode lock. If the Core package gains third-party dependencies, commit `Core/Package.resolved` as well.
+
+## Tart compatibility
+
+TartyTime uses Tart’s command-line interface. `TartVersion` keeps the release checks shared by the UI and the command builder. TartyTime checks `tart --version` before using the selected executable and repeats the check when the file or Homebrew symlink changes. Stable, newer 2.x versions can run with the same contract. Unrecognized version strings, prereleases and new major versions stop at the version check. Choose a supported copy in **Settings → Tart** and refresh the library.
+
+| First Tart release | What TartyTime can do |
+| --- | --- |
+| [2.6.1](https://github.com/openai/tart/pull/742) | Browse local VMs and cached images. The JSON inventory reports capacity and allocated space separately. |
+| [2.40.0](https://github.com/openai/tart/pull/1292) | Manage existing machines. Older releases can round the directory timestamp TartyTime uses to match saved profiles when opening a VM. |
+| [2.40.1](https://github.com/openai/tart/releases/tag/2.40.1) | Clone or duplicate without replacing a destination that appeared during the operation. Host-only networking on these and later releases requires macOS 26 or later. |
+| [2.41.0](https://github.com/openai/tart/releases/tag/2.41.0) | Keep the display resize preference on unrelated hardware edits. On 2.40.x TartyTime passes the current setting explicitly. |
+| [2.42.0](https://github.com/openai/tart/releases/tag/2.42.0) | Import without overwriting, rename with a running-VM check, and preserve Linux machine identifiers. Linux suspension requires a VM with an identifier. |
+| [2.43.0](https://github.com/openai/tart/releases/tag/2.43.0) | Create a VM without overwriting an existing destination and preserve display pixel density on hardware edits. |
+
+Tart can rewrite a VM configuration when starting or duplicating a machine to avoid a MAC address conflict. TartyTime checks for newer Linux identifiers and display pixel density before these actions as well as hardware edits. It never retries a failed operation with weaker flags.
+
+Inventory decoding ignores additive fields. Missing sizes stay unavailable. An unknown or contradictory state disables local VM actions. A false `Running` value alone could also describe a suspended VM. Invalid identities or a changed JSON envelope fail the refresh, leave the previous rows visible and disable actions.
+
+When reviewing a new release, run `TARTYTIME_TEST_TART=/absolute/path/to/tart mise test-core` to check its real JSON and configuration round trip without booting a guest. Run `mise smoke` and `mise smoke-vm` with the release installed for full lifecycle coverage. Review upstream changes to command flags, overwrite protection, VM identity and saved configuration before adjusting the policy. Keep a prior release in `mise-tasks/test-tart` when updating the verified archive checksums.
 
 ## Data and process boundaries
 

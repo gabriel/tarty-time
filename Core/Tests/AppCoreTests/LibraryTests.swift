@@ -5,6 +5,57 @@ import Testing
 struct LibraryTests {
     private let library = Library(home: URL.temporaryDirectory.appending(path: UUID().uuidString))
 
+    @Test func toleratesOlderAndAdditiveInventoryFields() throws {
+        let rows = try library.decode(Data("""
+        [
+            {"Source":"local","Name":"Older","Disk":40,"Size":9,"SizeOnDisk":7,"Running":false,"State":"stopped"},
+            {"Source":"OCI","Name":"host/base:latest","Disk":null,"Size":0,"Running":false,"State":"stopped"},
+            {"Source":"local","Name":"Newer","Disk":"80","Size":"12","State":"SUSPENDED",
+             "Accessed":"2026-12-18T13:30:24.123Z","Extra":{"new":true}},
+            {"Source":"other","ID":123},
+            {"Source":"local","Name":"Unavailable","Disk":-1,"Size":"2 GB","State":"running","Accessed":123}
+        ]
+        """.utf8))
+        #expect(rows.map(\.name) == ["Older", "host/base:latest", "Newer", "Unavailable"])
+        #expect(rows[0].diskGB == 40)
+        #expect(rows[0].allocatedGB == 9)
+        #expect(rows[0].accessed == nil)
+        #expect(rows[1].diskGB == nil)
+        #expect(rows[1].allocatedGB == 0)
+        #expect(rows[2].diskGB == 80)
+        #expect(rows[2].allocatedGB == 12)
+        #expect(rows[2].state == .suspended)
+        #expect(rows[2].accessed != nil)
+        #expect(rows[3].diskGB == nil)
+        #expect(rows[3].allocatedGB == nil)
+        #expect(rows[3].accessed == nil)
+        #expect(rows[3].isRunning)
+    }
+
+    @Test func ambiguousStatesNeverAuthorizeChanges() throws {
+        let rows = try library.decode(Data("""
+        [
+            {"Source":"local","Name":"Missing","Running":false},
+            {"Source":"local","Name":"Conflict","Running":true,"State":"stopped"},
+            {"Source":"local","Name":"Future","State":"migrating","Running":true},
+            {"Source":"local","Name":"Invalid","State":{"value":"stopped"},"Running":false},
+            {"Source":"local","Name":"Invalid flag","State":"stopped","Running":1},
+            {"Source":"OCI","Name":"host/base:latest","State":"unknown"}
+        ]
+        """.utf8))
+        #expect(rows.count == 6)
+        for row in rows {
+            #expect(row.state == .unknown)
+            #expect(!row.canStart && !row.canEdit && !row.canRemove && !row.isRunning)
+            #expect(throws: TartError.self) { try TartCommand.remove(row).arguments() }
+        }
+        let conflict = Data("""
+        [{"Source":"local","Name":"A","State":"stopped"},{"Source":"local","Name":"A","State":"running"}]
+        """.utf8)
+        #expect(throws: TartError.self) { try library.decode(conflict) }
+        #expect(throws: TartError.self) { try library.decode(Data(#"[{"Source":"other"}]"#.utf8)) }
+    }
+
     @Test func loadsTartJSONAndKeepsUnknownCapacitySeparateFromZero() throws {
         let machines = try library.decode(Data("""
         [
@@ -50,6 +101,15 @@ struct LibraryTests {
         #expect(hardware.displayRefit)
         #expect(hardware.display.argument == "2880x1800px@144")
         #expect(try Data(contentsOf: config) == data)
+        let newer = Data("""
+        {"version":2,"cpuCount":4,"memorySize":8589934592,"macAddress":"00:11:22:33:44:55"}
+        """.utf8)
+        try newer.write(to: config)
+        let unrecognized = try #require(library.decode(list).first)
+        #expect(unrecognized.directoryID == machine.directoryID)
+        #expect(unrecognized.hardware == nil)
+        #expect(!unrecognized.canEdit)
+        #expect(try Data(contentsOf: config) == newer)
         try Data("broken".utf8).write(to: config)
         #expect(try library.decode(list).first?.hardware == nil)
     }

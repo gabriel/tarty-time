@@ -17,11 +17,22 @@ struct LibraryView: View {
                     LibrarySidebar(workspace: workspace)
                         .navigationSplitViewColumnWidth(min: 208, ideal: 250, max: 380)
                 } detail: {
-                    detail
-                        .frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity)
-                        .background(.background)
-                        .navigationTitle("Library")
-                        .toolbar { toolbar }
+                    VStack(spacing: 0) {
+                        if workspace.libraryError == nil, let reason = workspace.version?.readOnlyReason {
+                            HStack(spacing: 12) {
+                                Label(reason, systemImage: "lock").font(.callout)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                SettingsLink()
+                            }
+                            .padding()
+                            Divider()
+                        }
+                        detail.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .frame(minWidth: 480)
+                    .background(.background)
+                    .navigationTitle("Library")
+                    .toolbar { toolbar }
                 }
             }
         }
@@ -89,7 +100,11 @@ struct LibraryView: View {
         } else if !workspace.loaded {
             ProgressView("Opening Library…")
         } else if workspace.machines.isEmpty {
-            EmptyLibrary(workspace: workspace)
+            if workspace.available {
+                EmptyLibrary(workspace: workspace)
+            } else {
+                ContentUnavailableView("No Virtual Machines", systemImage: "desktopcomputer")
+            }
         } else if !workspace.query.isEmpty, workspace.visible.isEmpty {
             ContentUnavailableView.search(text: workspace.query)
         } else if let machine = workspace.selected {

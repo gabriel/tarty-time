@@ -51,14 +51,15 @@ public enum TartCommand: Equatable, Sendable {
         switch self {
         case .run, .create, .clone, .pull, .importArchive, .exportArchive: nil
         case .stop, .suspend, .configure: .seconds(90)
-        case .ip, .checkAgent: .seconds(6)
+        case .version, .ip, .checkAgent: .seconds(6)
         default: .seconds(30)
         }
     }
 
     /// Place option values before the argument terminator. A path, share or
     /// user-provided name never becomes a shell command or an overwrite flag.
-    public func arguments() throws -> [String] {
+    public func arguments(for version: TartVersion? = nil) throws -> [String] {
+        if let issue = version?.incompatibility(for: self) { throw TartError(issue) }
         switch self {
         case .version:
             return ["--version"]
@@ -120,7 +121,7 @@ public enum TartCommand: Equatable, Sendable {
                 }
                 args += ["--display", hardware.display.argument]
             }
-            if current.displayRefit != hardware.displayRefit {
+            if current.displayRefit != hardware.displayRefit || version?.needsExplicitDisplayRefit == true {
                 args.append(hardware.displayRefit ? "--display-refit" : "--no-display-refit")
             }
             if diskGB != machine.diskGB {
