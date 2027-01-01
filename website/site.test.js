@@ -43,6 +43,11 @@ test("the website has local assets, valid anchors and a complete app tour", () =
   assert.ok(read("../App/Interface/LibraryCommands.swift").includes(config.vars.ORIGIN + "/#start"));
 });
 
+test("the main navigation links to the public TartyTime repository", () => {
+  const nav = home.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(nav?.includes('href="https://github.com/gabriel/tarty-time"'));
+});
+
 test("beta links resolve to a TartyTime disk image, including metadata requests", async () => {
   assert.ok(links.length > 0);
   for (const link of links) assert.equal(link, "/download/beta");
