@@ -25,68 +25,73 @@ struct MachinePanel: View {
 
     var body: some View {
         let inventory = MenuBarInventory(workspace.machines)
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
+            if workspace.available && inventory.count > 0 {
                 HStack {
-                    if workspace.client.executable == nil {
-                        Label("Set Up Tart", systemImage: "desktopcomputer")
-                    } else if workspace.libraryError != nil {
-                        Label("Can’t Read Library", systemImage: "exclamationmark.triangle")
-                    } else if !workspace.loaded {
-                        Text("Opening Library…")
-                    } else if inventory.count == 0 {
-                        Text("No Local Machines")
-                    } else {
-                        Text("\(inventory.running.count) of \(inventory.count) running")
-                            .monospacedDigit()
-                            .accessibilityLabel("\(inventory.running.count) of \(inventory.count) virtual machines running")
-                    }
+                    Text("Virtual Machines").font(.headline)
                     Spacer()
-                    if workspace.refreshing {
-                        ProgressView("Refreshing Library").labelsHidden().controlSize(.small)
-                    } else if workspace.client.executable != nil {
-                        FritzIconButton("Refresh Library", systemImage: "arrow.clockwise") { workspace.reload() }
-                    }
+                    Text("\(inventory.running.count) of \(inventory.count) running")
+                        .monospacedDigit().foregroundStyle(.secondary)
+                        .accessibilityLabel("\(inventory.running.count) of \(inventory.count) virtual machines running")
                 }
-                .font(.headline)
-                if workspace.available && inventory.count > 0 {
-                    machineList(inventory)
-                } else if workspace.client.executable == nil {
-                    Text("Open the library to install Tart or choose an existing copy.").foregroundStyle(.secondary)
-                } else if workspace.libraryError != nil {
-                    Text("Try refreshing or open the library for details.").foregroundStyle(.secondary)
-                } else if workspace.available {
-                    Text("Create or import a virtual machine in the library.").foregroundStyle(.secondary)
-                }
+                .padding([.horizontal, .top], 16)
+                .padding(.bottom, 12)
+                machineList(inventory)
+            } else {
+                status.padding(16)
             }
-            .padding(.horizontal, 16)
             Divider()
             footer
                 .padding(.horizontal, 16)
+                .padding(.vertical, 12)
         }
-        .padding(.vertical, 16)
         .frame(width: 356)
     }
 
+    private var status: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if workspace.client.executable == nil {
+                Label("Set Up Tart", systemImage: "desktopcomputer").font(.headline)
+                Text("Open the library to install Tart or choose an existing copy.").foregroundStyle(.secondary)
+            } else if workspace.libraryError != nil {
+                Label("Can’t Read Library", systemImage: "exclamationmark.triangle").font(.headline)
+                Text("Try refreshing or open the library for details.").foregroundStyle(.secondary)
+            } else if !workspace.loaded {
+                Text("Opening Library…").font(.headline)
+            } else {
+                Text("No Local Machines").font(.headline)
+                Text("Create or import a virtual machine in the library.").foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private func machineList(_ inventory: MenuBarInventory) -> some View {
-        let rows = VStack(alignment: .leading, spacing: 10) {
+        let rows = VStack(alignment: .leading, spacing: 12) {
             ForEach(inventory.running + inventory.other) { machine in row(machine) }
             if !inventory.stopped.isEmpty {
                 DisclosureGroup(isExpanded: $workspace.expandStoppedMachines) {
-                    VStack(spacing: 10) {
+                    VStack(spacing: 12) {
                         ForEach(inventory.stopped) { machine in row(machine) }
                     }
-                    .padding(.top, 6)
+                    .padding(.top, 8)
                 } label: {
-                    Text("Stopped (\(inventory.stopped.count))").fontWeight(.medium)
+                    Text("Stopped (\(inventory.stopped.count))")
+                        .fontWeight(.medium)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .onTapGesture { workspace.expandStoppedMachines.toggle() }
                 }
             }
         }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+        // Leave room for the disclosure and six standard rows above the fixed footer.
+        let listHeight: CGFloat = 300
         return ViewThatFits(in: .vertical) {
             rows.fixedSize(horizontal: false, vertical: true)
-            ScrollView { rows }.frame(height: 320)
+            ScrollView { rows }.frame(height: listHeight)
         }
-        .frame(maxHeight: 320)
+        .frame(maxHeight: listHeight)
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -104,7 +109,6 @@ struct MachinePanel: View {
             .help("Show \(machine.name) in Library")
             .disabled(libraryBlocked)
             HStack(spacing: 8) { controls(machine) }
-                .controlSize(.small)
                 .fixedSize()
                 .modifier(FritzGlassControlGroup())
         }
@@ -119,22 +123,25 @@ struct MachinePanel: View {
             if #available(macOS 26, *) {
                 start.menuStyle(.borderlessButton)
                     .foregroundStyle(.primary)
-                    .padding(.horizontal, 6)
-                    .frame(minHeight: 24)
+                    .padding(.horizontal, 2)
+                    .frame(minWidth: 88, minHeight: 24)
                     .glassEffect(.regular.interactive(), in: .capsule)
             } else {
                 start
             }
         } else if machine.isRunning {
-            if workspace.canSuspend(machine) {
+            let canSuspend = workspace.canSuspend(machine)
+            if canSuspend {
                 FritzIconButton("Suspend \(machine.name)", systemImage: "pause.fill") {
                     workspace.perform(.suspend(machine))
                 }
             }
-            FritzButton("Stop") {
+            FritzButton {
                 workspace.select(machine.id)
                 showLibrary()
                 workspace.confirmation = .stop(machine)
+            } label: {
+                Text("Stop").frame(minWidth: canSuspend ? nil : 64)
             }
             .disabled(libraryBlocked)
             .accessibilityLabel("Stop \(machine.name)")
@@ -143,22 +150,36 @@ struct MachinePanel: View {
     }
 
     private var footer: some View {
-        HStack {
-            FritzButton("Open Library", isPrimary: true, action: showLibrary)
-                .tint(.blue)
+        HStack(spacing: 8) {
+            FritzButton(isPrimary: true, action: showLibrary) {
+                Text("Open Library").frame(maxWidth: .infinity)
+            }
+            .tint(.blue)
             FritzButton {
                 showLibrary()
                 workspace.showActivity = true
             } label: {
-                if workspace.activities.contains(where: { $0.phase == .failed }) {
-                    Label("Activity", systemImage: "exclamationmark.triangle.fill")
-                        .accessibilityLabel("Activity, failed tasks")
-                } else {
-                    Text("Activity")
+                Group {
+                    if workspace.activities.contains(where: { $0.phase == .failed }) {
+                        Label("Activity", systemImage: "exclamationmark.triangle.fill")
+                            .accessibilityLabel("Activity, failed tasks")
+                    } else {
+                        Text("Activity")
+                    }
                 }
+                .frame(maxWidth: .infinity)
             }
             .disabled(libraryBlocked)
-            Spacer()
+            if workspace.client.executable != nil {
+                Group {
+                    if workspace.refreshing {
+                        ProgressView("Refreshing Library").labelsHidden().controlSize(.small)
+                    } else {
+                        FritzIconButton("Refresh Library", systemImage: "arrow.clockwise") { workspace.reload() }
+                    }
+                }
+                .frame(width: 24, height: 24)
+            }
             FritzIconMenu("Settings and Quit", systemImage: "gearshape") {
                 SettingsLink { Label("Settings", systemImage: "gearshape") }
                 Divider()

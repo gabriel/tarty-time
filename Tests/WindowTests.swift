@@ -126,22 +126,31 @@ import XCTest
         let fixture = try await Fixture()
         defer { fixture.clean() }
         let workspace = fixture.workspace
+        // Keep one live panel while the list grows and shrinks so the system can
+        // composite Liquid Glass without recreating the capture target.
+        let host = NSHostingController(rootView: MachinePanel(workspace: workspace))
+        host.sizingOptions = []
+        let panel = Panel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                          backing: .buffered, defer: false)
+        defer { panel.close() }
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.contentViewController = host
+
         func snapshot(_ name: String, dark: Bool = false) async throws -> CGFloat {
-            let host = NSHostingController(rootView: MachinePanel(workspace: workspace))
+            panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            // Let SwiftUI apply the changed disclosure or inventory before measuring.
+            await Task.yield()
+            host.view.layoutSubtreeIfNeeded()
             let size = host.sizeThatFits(in: CGSize(width: 356, height: 1000))
             XCTAssertEqual(size.width, 356)
+            XCTAssertGreaterThan(size.height, 80)
             XCTAssertLessThan(size.height, 480)
-            // Liquid Glass needs a live window for the system to composite the controls.
-            let panel = Panel(contentRect: NSRect(origin: .zero, size: size),
-                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-            defer { panel.close() }
-            panel.isReleasedWhenClosed = false
-            panel.contentViewController = host
-            panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            panel.setContentSize(size)
             panel.center()
             panel.makeKeyAndOrderFront(nil)
             try await capture(panel, name)
-            return size.height
+            return panel.frame.height
         }
         let expanded = try await snapshot("menu-bar")
         workspace.expandStoppedMachines = false
@@ -152,7 +161,8 @@ import XCTest
         workspace.defaultMode = .headless
         await fixture.tart.setMachines((1...30).map { Fixture.local("Long virtual machine name for testing \($0)") })
         await workspace.refresh()
-        _ = try await snapshot("menu-bar-long")
+        let scrolling = try await snapshot("menu-bar-long")
+        XCTAssertGreaterThan(scrolling, expanded)
         await fixture.tart.failRefresh(TartError("Unavailable"))
         await workspace.refresh()
         _ = try await snapshot("menu-bar-error")
