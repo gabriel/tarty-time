@@ -1,11 +1,12 @@
 [tools]
 python = "3.12.14"
+node = "24.22.2"
 xcodegen = "2.46.0"
 
 [tools."http:project-kit"]
-version = "0d2a78f261addf46d8d1c6d7e5332cb87affac3e"
+version = "090668dde78866980c099422a194922ee459cb94"
 url = "https://codeload.github.com/gabriel/project-kit/tar.gz/{{ version }}"
-checksum = "sha256:3ff3bce0a04835e17a0fd0f8addb53b14bec61284b6014291a5c6848dd1c2f52"
+checksum = "sha256:42c518c8b0de521289596751ef27653548b07e445190088eceacf3295a77bdcc"
 format = "tar.gz"
 strip_components = 1
 
@@ -22,8 +23,8 @@ depends = ["setup"]
 run = "open Tarty.xcodeproj"
 
 [tasks.test]
-description = "Run the Core tests and hosted workspace tests without opening windows"
-depends = ["setup"]
+description = "Test Core, workspace, update preferences and release settings without opening windows"
+depends = ["setup", "test-release"]
 run = '''
 set -e
 python3 -B scripts/packages.py test
@@ -31,8 +32,14 @@ python3 -B scripts/packages.py mac -quiet -configuration Debug \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/mac \
   -parallel-testing-enabled NO -only-testing:TartyTests/WorkspaceTests \
   -only-testing:TartyTests/UpdatePreferencesTests CODE_SIGN_IDENTITY=- test
-node --test website/worker.test.js
 '''
+
+[tasks.test-release]
+description = "Check the Project Kit configuration and update Worker without credentials or publication"
+run = [
+  "python3 -B scripts/test_release.py",
+  "node --test website/worker.test.js",
+]
 
 [tasks.test-core]
 description = "Test Core without generating an Xcode project"

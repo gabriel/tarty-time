@@ -23,7 +23,8 @@ Run `mise trust mise.toml` and `mise install` first. Tart is optional for compil
 | Command | Coverage |
 | --- | --- |
 | `mise build` | Generate and build Debug, verify the signature and load the executable with `--version`. |
-| `mise test` | Run Core tests and hosted workspace tests. CI runs this after `mise build` on a macOS runner. |
+| `mise test` | Run Core, hosted workspace, update preference and release tests. CI runs this after `mise build` on a macOS runner. |
+| `mise test-release` | Check the release settings against the pinned Project Kit and run the Worker tests. Requires Node.js and no distribution credentials. |
 | `mise test-core` | Run only the Swift package tests. |
 | `mise test-ui` | Run all hosted tests with a graphical login. Write sample windows to `dist/tarty-ui`. |
 | `mise smoke` | Use the installed CLI to create, configure, rename, duplicate, export, import and delete small temporary Linux machines. |

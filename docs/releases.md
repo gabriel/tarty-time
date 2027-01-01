@@ -1,6 +1,6 @@
 # Mac releases
 
-Tarty uses Project Kit's managed XcodeGen workflow. `release.toml` holds the public release configuration. Project Kit and the CI caller use the same Git revision. Change the revision and archive SHA-256 together. Review the [Project Kit release guide](https://github.com/gabriel/project-kit/blob/0d2a78f261addf46d8d1c6d7e5332cb87affac3e/docs/mac-releases.md) before upgrading.
+Tarty uses Project Kit's managed XcodeGen workflow. `release.toml` holds the public release configuration. Project Kit and the CI caller use the same Git revision. Change the revision and archive SHA-256 together. Review the [Project Kit release guide](https://github.com/gabriel/project-kit/blob/090668dde78866980c099422a194922ee459cb94/docs/mac-releases.md) before upgrading.
 
 ## Signing Mac
 

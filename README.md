@@ -26,7 +26,7 @@ This builds an ad hoc signed app for your Mac. No signing account, update servic
 
 ## Updates
 
-Signed distributions check for updates automatically. Open **Tarty → Settings → Updates** to see the installed version, change the schedule preference or switch channels. **Release** receives stable builds. **Beta** also receives prereleases. Tarty remembers the choice across installations. Choose **Tarty → Check for Updates** to check immediately.
+Signed distributions check for updates automatically. Open **Tarty → Settings → Updates** to see the installed version, turn automatic checks on or off, or switch channels. **Release** receives stable builds. **Beta** also receives prereleases. Tarty remembers the choice across installations. Choose **Tarty → Check for Updates** to check immediately.
 
 Local builds leave update checks disabled. See [Mac releases](docs/releases.md) for the signed installer and feed workflow.
 
