@@ -1,5 +1,9 @@
 import Foundation
 
+extension TartError {
+    static let archiveExists = TartError("Choose a new filename so the existing archive is preserved.")
+}
+
 public enum RunMode: String, Sendable, CaseIterable {
     case window, headless
     public var title: String { self == .window ? "Window" : "Headless" }
@@ -95,9 +99,9 @@ public enum TartCommand: Equatable, Sendable {
             guard url.isFileURL, url.pathExtension.lowercased() == "tvm" else {
                 throw TartError("Choose a .tvm file for the archive.")
             }
-            guard !FileManager.default.fileExists(atPath: url.path) else {
-                throw TartError("Choose a new filename so the existing archive is preserved.")
-            }
+            var info = stat()
+            guard lstat(url.path, &info) != 0 else { throw TartError.archiveExists }
+            guard errno == ENOENT else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
             return ["export", "--", machine.name, url.path]
         case let .configure(machine, hardware, diskGB):
             try Self.require(machine, .stopped)
