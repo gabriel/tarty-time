@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import Virtualization
 @testable import AppCore
 
 struct CommandTests {
@@ -27,6 +28,26 @@ struct CommandTests {
         #expect(throws: TartError.self) { try TartCommand.pull("https://host/VM").arguments() }
         #expect(throws: TartError.self) { try TartCommand.pull("host/../../local").arguments() }
         #expect(throws: TartError.self) { try Validation.newName(vm().name.lowercased(), in: [vm()]) }
+    }
+
+    @Test(arguments: [
+        "registry/path/:latest", "registry:port/path", "registry:70000/path", "registry:/path",
+        "host/a:b/c", "host/a::tag", "host/a:-bad", "host/a@digest", "host/a@sha256:",
+        "host/a:tag@sha256:abc", "host/_image", "host/a//b", "host/a:tag:tag",
+    ])
+    func rejectsMalformedImageReferences(_ image: String) {
+        #expect(throws: TartError.self) { try TartCommand.pull(image).arguments() }
+        #expect(throws: TartError.self) { try TartCommand.clone(.image(image), name: "VM").arguments() }
+    }
+
+    @Test func acceptsPortsNestedPathsTagsAndDigests() throws {
+        let repository = "registry-1.example.org:5000/team/my_vm"
+        let tagged = repository + ":v2.1-beta_3"
+        let digest = repository + "@sha256:" + String(repeating: "0123456789abcdef", count: 4)
+        for image in [repository, tagged, digest] { try Validation.image(image) }
+        #expect(CloneSource.image(repository).id == MachineID(repository + ":latest", source: .oci))
+        #expect(CloneSource.image(tagged).id == MachineID(tagged, source: .oci))
+        #expect(CloneSource.image(digest).id == MachineID(digest, source: .oci))
     }
 
     @Test func passesAnArgumentVectorAndChecksShares() throws {
@@ -59,6 +80,59 @@ struct CommandTests {
         proposed.displayRefit = true
         #expect(try TartCommand.configure(vm(), hardware: proposed, diskGB: 80).arguments()
                 == ["set", "--memory", "4096", "--display-refit", "--disk-size", "80", "--", vm().name])
+    }
+
+    @Test func rejectsMemoryOutsideTheVirtualizationLimits() throws {
+        for size in [0, 1, Int.max] {
+            var proposed = hardware
+            proposed.memoryMB = size
+            #expect(throws: TartError.self) {
+                try TartCommand.configure(vm(), hardware: proposed, diskGB: 60).arguments()
+            }
+        }
+    }
+
+    @Test func oversizedImportedMachineCannotSaveAnotherUnsupportedCPUCount() throws {
+        let limit = VZVirtualMachineConfiguration.maximumAllowedCPUCount
+        var imported = hardware
+        imported.cores = limit + 2
+        let machine = Machine(id: .init("Imported"), state: .stopped, diskGB: 60, allocatedGB: 1, hardware: imported)
+        var proposed = imported
+        proposed.cores = limit + 1
+        #expect(throws: TartError.self) {
+            try TartCommand.configure(machine, hardware: proposed, diskGB: 60).arguments()
+        }
+        proposed.cores = limit
+        _ = try TartCommand.configure(machine, hardware: proposed, diskGB: 60).arguments()
+    }
+
+    @Test func suspensionDisablesAudioWithoutChangingThePreference() throws {
+        var options = RunOptions()
+        options.suspendable = true
+        #expect(!options.playsAudio)
+        #expect(try options.arguments() == ["--no-audio", "--suspendable"])
+        options.suspendable = false
+        #expect(options.playsAudio)
+        #expect(try options.arguments().isEmpty)
+    }
+
+    @Test func requiresRegularLocalArchiveAndRestoreFiles() throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let archive = root.appending(path: "Guest.TVM")
+        let restore = root.appending(path: "macOS.IPSW")
+        let commands: [TartCommand] = [
+            .importArchive(archive, name: "Guest"),
+            .create("Mac", installer: .macOS(ipsw: restore), diskGB: 50),
+        ]
+        for url in [archive, restore] { try Data().write(to: url) }
+        for command in commands { _ = try command.arguments() }
+        for url in [archive, restore] {
+            try FileManager.default.removeItem(at: url)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        }
+        for command in commands { #expect(throws: TartError.self) { try command.arguments() } }
     }
 
     @Test func sshUsesOnlyAddressesAndUsernames() throws {

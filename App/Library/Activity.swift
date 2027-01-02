@@ -66,7 +66,7 @@ extension TartCommand {
         switch self {
         case let .create(name, _, _), let .clone(_, name), let .importArchive(_, name), let .rename(_, name):
             MachineID(name)
-        case .pull(let image): MachineID(image, source: .oci)
+        case .pull(let image): ImageReference(image).id
         default: nil
         }
     }

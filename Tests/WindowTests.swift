@@ -71,11 +71,12 @@ import XCTest
         try await Task.sleep(for: .milliseconds(220))
         let selected = try XCTUnwrap(workspace.selected)
         let iso = fixture.root.appending(path: "Linux Installer.iso")
-        try Data().write(to: iso)
+        let ipsw = fixture.root.appending(path: "Mac Restore.ipsw")
+        let archive = fixture.root.appending(path: "Imported VM.tvm")
+        for file in [iso, ipsw, archive] { try Data().write(to: file) }
         let items: [(LibrarySheet, String)] = [
             (.new, "new-sheet"), (.configure(selected), "hardware-sheet"), (.file(iso), "linux-sheet"),
-            (.file(fixture.root.appending(path: "Mac Restore.ipsw")), "mac-sheet"),
-            (.file(fixture.root.appending(path: "Imported VM.tvm")), "import-sheet"),
+            (.file(ipsw), "mac-sheet"), (.file(archive), "import-sheet"),
             (.pull, "pull-sheet"),
         ]
         for (item, name) in items {
@@ -110,10 +111,17 @@ import XCTest
         defer { window.close() }
         try await capture(window, "settings")
         let sidebar = try XCTUnwrap(findList(in: window.contentView))
-        XCTAssertGreaterThanOrEqual(sidebar.numberOfRows, 4)
+        XCTAssertGreaterThanOrEqual(sidebar.numberOfRows, 5)
+        sidebar.selectRowIndexes(IndexSet(integer: sidebar.selectedRow + 1), byExtendingSelection: false)
+        try await capture(window, "menu-bar-settings-off")
+        workspace.showMenuBar = true
+        workspace.showMenuBarHardware = true
+        window.setContentSize(CGSize(width: 660, height: 420))
+        try await capture(window, "menu-bar-settings")
+        window.setContentSize(CGSize(width: 740, height: 530))
         await fixture.tart.setVersion("2.42.0")
         await workspace.refresh()
-        sidebar.selectRowIndexes(IndexSet(integer: sidebar.numberOfRows - 3), byExtendingSelection: false)
+        sidebar.selectRowIndexes(IndexSet(integer: sidebar.selectedRow + 1), byExtendingSelection: false)
         try await capture(window, "tart-settings")
         sidebar.selectRowIndexes(IndexSet(integer: sidebar.numberOfRows - 1), byExtendingSelection: false)
         try await capture(window, "updates")
@@ -124,6 +132,66 @@ import XCTest
         let unavailable = try await Fixture(machines: [], installed: false)
         defer { unavailable.clean() }
         try render(MissingTart(workspace: unavailable.workspace), size: CGSize(width: 760, height: 550), name: "setup")
+    }
+
+    private final class Panel: NSPanel {
+        override var canBecomeKey: Bool { true }
+    }
+
+    func testMachinePanel() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.clean() }
+        let workspace = fixture.workspace
+        // Keep one live panel while the list grows and shrinks so the system can
+        // composite Liquid Glass without recreating the capture target.
+        let host = NSHostingController(rootView: MachinePanel(workspace: workspace))
+        host.sizingOptions = []
+        let panel = Panel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                          backing: .buffered, defer: false)
+        defer { panel.close() }
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.contentViewController = host
+
+        func snapshot(_ name: String, dark: Bool = false) async throws -> CGFloat {
+            panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            // Let SwiftUI apply the changed disclosure or inventory before measuring.
+            await Task.yield()
+            host.view.layoutSubtreeIfNeeded()
+            let size = host.sizeThatFits(in: CGSize(width: 356, height: 1000))
+            XCTAssertEqual(size.width, 356)
+            XCTAssertGreaterThan(size.height, 80)
+            XCTAssertLessThan(size.height, 480)
+            panel.setContentSize(size)
+            panel.center()
+            panel.makeKeyAndOrderFront(nil)
+            try await capture(panel, name)
+            return panel.frame.height
+        }
+        let expanded = try await snapshot("menu-bar")
+        workspace.expandStoppedMachines = false
+        workspace.showMenuBarHardware = true
+        let collapsed = try await snapshot("menu-bar-dark", dark: true)
+        XCTAssertLessThan(collapsed, expanded)
+        workspace.expandStoppedMachines = true
+        workspace.defaultMode = .headless
+        await fixture.tart.setMachines((1...30).map { Fixture.local("Long virtual machine name for testing \($0)") })
+        await workspace.refresh()
+        let scrolling = try await snapshot("menu-bar-long")
+        XCTAssertGreaterThan(scrolling, expanded)
+        await fixture.tart.setVersion("2.39.0")
+        await workspace.refresh()
+        _ = try await snapshot("menu-bar-read-only")
+        await fixture.tart.setVersion("2.43.0")
+        await fixture.tart.failRefresh(TartError("Unavailable"))
+        await workspace.refresh()
+        _ = try await snapshot("menu-bar-error")
+        await fixture.tart.failRefresh(nil)
+        await fixture.tart.setMachines([])
+        await workspace.refresh()
+        _ = try await snapshot("menu-bar-empty")
+        let actions = await fixture.tart.actions
+        XCTAssertTrue(actions.isEmpty)
     }
 
     private func host(_ view: some View, size: CGSize) -> NSWindow {

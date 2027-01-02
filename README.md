@@ -57,6 +57,14 @@ You can also drop a single archive or installer onto the library, or open it wit
 - To use **Suspend**, enable suspension in **Configure → Startup** before starting a VM in TartyTime. TartyTime only offers suspension for compatible sessions it started. **Resume** reattaches the same read-only installer while TartyTime remains open. After reopening the app, use **Resume with ISO** to select it again.
 - Closing TartyTime leaves running guests on. Use **Stop** to request shutdown. Tart can force a stop after 30 seconds.
 
+## Use the menu bar
+
+Turn on **Settings → Menu Bar → Show TartyTime in the menu bar** to keep the app available after closing the library. Click the display icon to see how many local VMs are running. Click a machine’s name to open it in the library.
+
+**Start** and **Resume** use the default mode from General. Use the adjacent arrow to choose a window or headless mode for one session. **Stop** opens a confirmation in the library. The panel remembers whether you expanded **Stopped**. To see assigned cores and memory beside each VM, turn on **Show CPU and memory** in Menu Bar settings.
+
+<img src="docs/images/menu-bar-dark.png" width="356" alt="Menu bar panel showing a running and a suspended machine with CPU and memory, and the stopped list collapsed">
+
 ## Configure a stopped VM
 
 Press **⌘I** to change CPU, memory, display or disk capacity. Increasing the disk cannot be undone and may require extending the guest partition. Turn on host-only networking in **Startup** to restrict network access.
@@ -65,6 +73,6 @@ Press **⌘I** to change CPU, memory, display or disk capacity. Increasing the d
 
 Shared folders start read-only. Allow writing only when the guest should be able to change files on your Mac. Folder access follows a rename and stays out of duplicates and exported archives. For mounting instructions, see [Tart’s shared folder guide](https://tart.run/quick-start/#mounting-directories).
 
-Control-click a row for **Duplicate**, **Rename**, **Export**, **Show in Finder** and **Delete**. TartyTime confirms destructive actions and checks that the selected machine hasn’t changed. The optional menu bar item provides quick access without keeping a library window open.
+Control-click a row for **Duplicate**, **Rename**, **Export**, **Show in Finder** and **Delete**. TartyTime confirms destructive actions and checks that the selected machine hasn’t changed.
 
 See [Development](docs/development.md) for the project layout, test commands, package pins and local build variants. Screenshots use sample machines and original display artwork.

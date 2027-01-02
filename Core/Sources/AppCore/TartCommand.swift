@@ -1,5 +1,9 @@
 import Foundation
 
+extension TartError {
+    static let archiveExists = TartError("Choose a new filename so the existing archive is preserved.")
+}
+
 public enum RunMode: String, Sendable, CaseIterable {
     case window, headless
     public var title: String { self == .window ? "Window" : "Headless" }
@@ -19,7 +23,7 @@ public enum CloneSource: Equatable, Sendable {
     public var id: MachineID {
         switch self {
         case .machine(let machine): machine.id
-        case .image(let reference): MachineID(reference, source: .oci)
+        case .image(let reference): ImageReference(reference).id
         }
     }
 }
@@ -96,21 +100,25 @@ public enum TartCommand: Equatable, Sendable {
             guard url.isFileURL, url.pathExtension.lowercased() == "tvm" else {
                 throw TartError("Choose a .tvm file for the archive.")
             }
-            guard !FileManager.default.fileExists(atPath: url.path) else {
-                throw TartError("Choose a new filename so the existing archive is preserved.")
-            }
+            var info = stat()
+            guard lstat(url.path, &info) != 0 else { throw TartError.archiveExists }
+            guard errno == ENOENT else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
             return ["export", "--", machine.name, url.path]
         case let .configure(machine, hardware, diskGB):
             try Self.require(machine, .stopped)
             guard let current = machine.hardware else { throw TartError("Couldn’t read the VM configuration.") }
             var args = ["set"]
             if current.cores != hardware.cores {
-                guard (1...65535).contains(hardware.cores) else { throw TartError("Enter a valid number of CPU cores.") }
+                let range = current.coreRange
+                guard range.contains(hardware.cores) else {
+                    throw TartError("Choose between \(range.lowerBound) and \(range.upperBound) CPU cores.")
+                }
                 args += ["--cpu", String(hardware.cores)]
             }
             if current.memoryMB != hardware.memoryMB {
-                guard (1...Int.max / 1_048_576).contains(hardware.memoryMB) else {
-                    throw TartError("Enter a valid memory size in MB.")
+                let range = current.memoryRangeMB
+                guard range.contains(hardware.memoryMB) else {
+                    throw TartError("Enter a memory size between \(range.lowerBound) and \(range.upperBound) MB.")
                 }
                 args += ["--memory", String(hardware.memoryMB)]
             }

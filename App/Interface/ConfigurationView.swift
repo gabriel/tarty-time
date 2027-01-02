@@ -43,14 +43,7 @@ struct ConfigurationView: View {
         proposed != machine.hardware || Int(disk) != machine.diskGB || options != workspace.options(for: machine)
     }
 
-    private var maxMemory: Int {
-        max(hardware.memoryMB, Int(ProcessInfo.processInfo.physicalMemory / 1_048_576))
-    }
-
     private var validation: String? {
-        guard (1...maxMemory).contains(proposed.memoryMB) else {
-            return "Enter a memory size between 1 and \(maxMemory) MB."
-        }
         do {
             try workspace.validateConfiguration(machine, hardware: proposed, diskGB: Int(disk), options: options)
             return nil
@@ -96,9 +89,9 @@ struct ConfigurationView: View {
 
     @ViewBuilder private var hardwareSettings: some View {
         Section("Resources") {
-            FormStepper("CPU cores", value: $hardware.cores, in: 1...max(hardware.cores, ProcessInfo.processInfo.processorCount))
+            FormStepper("CPU cores", value: $hardware.cores, in: machine.hardware?.coreRange ?? hardware.coreRange)
             FormRow("Memory") {
-                NumberControl(label: "Memory in MB", text: $memory, range: 1...maxMemory, step: 512, unit: "MB")
+                NumberControl(label: "Memory in MB", text: $memory, range: hardware.memoryRangeMB, step: 512, unit: "MB")
             }
             if let current = machine.diskGB {
                 FormRow("Disk capacity", subtitle: "Capacity can only increase.") {
@@ -135,7 +128,11 @@ struct ConfigurationView: View {
             FormToggle("Enable suspension", subtitle: "Tart disables some devices to allow saving a running session.",
                        isOn: $options.suspendable)
             FormToggle("Share clipboard", isOn: $options.clipboard)
-            FormToggle("Play guest audio", isOn: $options.audio).disabled(options.suspendable)
+            FormToggle("Play guest audio", isOn: Binding(
+                get: { options.playsAudio },
+                set: { options.audio = $0 }
+            ))
+            .disabled(options.suspendable)
         } header: {
             Text("Devices")
         }
@@ -149,11 +146,12 @@ struct ConfigurationView: View {
 
     @ViewBuilder private var sharing: some View {
         Section {
-            ForEach($options.shares) { $share in
+            ForEach(options.shares) { share in
+                let fields = $options.shares.binding(for: share)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        TextField("Mount name", text: $share.name).textFieldStyle(.roundedBorder).accessibilityLabel("Mount name")
-                        Toggle("Read only", isOn: $share.readOnly).controlSize(.small).fixedSize()
+                        TextField("Mount name", text: fields.name).textFieldStyle(.roundedBorder).accessibilityLabel("Mount name")
+                        Toggle("Read only", isOn: fields.readOnly).controlSize(.small).fixedSize()
                         Button("Remove Folder", systemImage: "minus.circle") {
                             options.shares.removeAll { $0.id == share.id }
                         }
@@ -163,7 +161,7 @@ struct ConfigurationView: View {
                 }
             }
             FormRow(options.shares.isEmpty ? "No folders shared" : "Share another folder") {
-                Button("Add Folder…", systemImage: "plus") { addFolders() }
+                Button("Add Folder", systemImage: "plus") { addFolders() }
             }
         } header: {
             Text("Shared Folders")
@@ -199,5 +197,19 @@ struct ConfigurationView: View {
                 workspace.sheet = nil
             } catch { saveError = error.localizedDescription }
         }
+    }
+}
+
+extension Binding where Value == [SharedFolder] {
+    /// A focused text field can finish editing after its row disappears.
+    /// Resolve by folder identity so it can't index past the end or edit a neighbour.
+    func binding(for folder: SharedFolder) -> Binding<SharedFolder> {
+        Binding<SharedFolder>(
+            get: { wrappedValue.first { $0.id == folder.id } ?? folder },
+            set: { change in
+                guard let index = wrappedValue.firstIndex(where: { $0.id == folder.id }) else { return }
+                wrappedValue[index] = change
+            }
+        )
     }
 }

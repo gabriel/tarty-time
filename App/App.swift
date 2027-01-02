@@ -19,7 +19,6 @@ enum TartyTimeLauncher {
 struct TartyTimeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("appearance") private var appearance = AppAppearance.system
-    @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
         Window("TartyTime", id: "library") {
@@ -60,39 +59,11 @@ struct TartyTimeApp: App {
             set: { delegate.workspace?.showMenuBar = $0 }
         )) {
             if let workspace = delegate.workspace {
-                Button("Show Library") { showLibrary() }
-                    .onAppear { workspace.reload() }
-                Divider()
-                ForEach(workspace.machines.filter(\.isLocal)) { machine in
-                    Menu {
-                        Button("Show in TartyTime") {
-                            workspace.select(machine.id)
-                            showLibrary()
-                        }
-                        if machine.isRunning {
-                            Button("Stop…") {
-                                showLibrary()
-                                workspace.confirmation = .stop(machine)
-                            }
-                        } else if machine.canStart {
-                            Button("Start in Window") { workspace.start(machine, mode: .window) }
-                            Button("Start Headless") { workspace.start(machine, mode: .headless) }
-                        }
-                    } label: {
-                        Label(machine.name, systemImage: machine.isRunning ? "play.fill" : "desktopcomputer")
-                    }
-                    .disabled(workspace.busy(machine) || !workspace.available)
-                }
-                Divider()
-                SettingsLink()
-                Button("Quit TartyTime") { NSApp.terminate(nil) }
+                MachinePanel(workspace: workspace)
+                    .task { await workspace.refresh() }
             }
         }
-    }
-
-    private func showLibrary() {
-        openWindow(id: "library")
-        NSApp.activate()
+        .menuBarExtraStyle(.window)
     }
 }
 

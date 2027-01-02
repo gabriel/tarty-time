@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 public typealias CommandProgress = @Sendable (String) -> Void
@@ -66,7 +67,28 @@ public actor TartClient: TartServing {
     public func execute(_ command: TartCommand, progress: @escaping CommandProgress) async throws -> String {
         let (binary, version) = try await checkedInstallation()
         if command == .version { return version.description }
-        return try await run(command, at: binary.url, version: version, progress: progress)
+        guard case let .exportArchive(machine, destination) = command else {
+            return try await run(command, at: binary.url, version: version, progress: progress)
+        }
+
+        // Tart writes directly to its output file, including on cancellation.
+        // Stage on the destination volume and publish without replacing a file
+        // that appeared while the export was running.
+        _ = try command.arguments(for: version)
+        let staging = destination.deletingLastPathComponent().appending(path: ".tartytime-\(UUID())")
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let archive = staging.appending(path: "archive.tvm")
+        let output = try await run(.exportArchive(machine, to: archive), at: binary.url,
+                                   version: version, progress: progress)
+        try Task.checkCancellation()
+        guard renamex_np(archive.path, destination.path, UInt32(RENAME_EXCL)) == 0 else {
+            let code = errno
+            if code == EEXIST { throw TartError.archiveExists }
+            throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
+        }
+        return output
     }
 
     private func checkedInstallation() async throws -> Installation {

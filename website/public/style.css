@@ -71,18 +71,17 @@ svg {
   height: auto;
   mask-image: linear-gradient(transparent, black 22%);
 }
-header, footer, .brand, nav, .button, .docs, .text-link, .switcher, .switcher button {
+header, footer, .brand, nav, nav a, .button, .text-link, .switcher, .switcher button {
   display: flex;
   align-items: center;
 }
 header, footer { justify-content: space-between; }
-header { padding-block: 1.45rem; }
+header { padding-block: 1.45rem; flex-wrap: wrap; column-gap: .875rem; }
 .brand { font-size: 1.52rem; font-weight: 840; letter-spacing: -.055em; line-height: 1; gap: .35rem; }
 .brand img { margin-left: -.3rem; }
 nav { gap: clamp(1rem, 3vw, 2.75rem); font-size: .97rem; font-weight: 620; letter-spacing: -.02em; }
-nav a { padding-block: .6rem; }
-.docs { gap: .2em; }
-.docs svg { width: 1em; }
+nav a { padding-block: .6rem; gap: .2em; }
+nav svg { width: 1em; }
 .intro { text-align: center; padding-top: clamp(2.25rem, 3.3vw, 4.6rem); }
 h1, h2, h3 { line-height: 1.06; letter-spacing: -.055em; font-weight: 765; text-wrap: balance; }
 h1 { font-size: clamp(2.9rem, 6.35vw, 6.125rem); }
@@ -294,6 +293,12 @@ footer div a { text-decoration: underline; }
   li { padding-left: 2.65rem; }
   li::before { width: 1.9rem; height: 1.9rem; top: -.24rem; }
   footer div { order: 3; width: 100%; }
+}
+@media (max-width: 25rem) {
+  header .brand { font-size: max(1rem, 5vw); }
+  header .brand img { width: 2em; height: 2em; }
+  nav { font-size: .875rem; gap: .65rem; }
+  nav svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .button { transition: none; }

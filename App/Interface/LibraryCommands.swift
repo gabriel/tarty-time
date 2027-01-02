@@ -9,10 +9,10 @@ struct LibraryCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Virtual Machine…") { present(.new) }
+            Button("New Virtual Machine") { present(.new) }
                 .keyboardShortcut("n")
                 .disabled(!workspace.available || workspace.sheet != nil)
-            Button("Open Archive or Installer…") {
+            Button("Open Archive or Installer") {
                 openWindow(id: "library")
                 let panel = NSOpenPanel()
                 panel.title = "Open a Tart Archive, macOS Restore Image or Linux Installer"
@@ -21,7 +21,7 @@ struct LibraryCommands: Commands {
             }
             .keyboardShortcut("o")
             .disabled(!workspace.available || workspace.sheet != nil)
-            Button("Pull OCI Image…") { present(.pull) }
+            Button("Pull OCI Image") { present(.pull) }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
                 .disabled(!workspace.available || workspace.sheet != nil)
         }
@@ -33,12 +33,13 @@ struct LibraryCommands: Commands {
             }
             Button("Refresh Library") { workspace.reload() }
                 .keyboardShortcut("r")
-                .disabled(workspace.refreshing)
+                .disabled(workspace.client.executable == nil || workspace.refreshing)
             Button("Show Activity") {
                 openWindow(id: "library")
                 workspace.showActivity = true
             }
             .keyboardShortcut("0", modifiers: [.command, .option])
+            .disabled(workspace.client.executable == nil)
         }
         CommandGroup(replacing: .help) {
             Link("TartyTime Help", destination: URL(string: "https://tartytime.gabrielh-612.workers.dev/#start")!)
@@ -54,11 +55,13 @@ struct LibraryCommands: Commands {
 
 extension FocusedValues {
     @Entry var activeLibrary: Workspace?
+    @Entry var librarySearchFocused: Bool?
 }
 
 struct MachineMenu: View {
     let workspace: Workspace
     let machine: Machine
+    @FocusedValue(\.librarySearchFocused) private var searchFocused
 
     var body: some View {
         if machine.canStart {
@@ -71,39 +74,40 @@ struct MachineMenu: View {
             }
             .keyboardShortcut(.return, modifiers: [.command, .shift])
             if machine.hardware?.system == "Linux" {
-                Button(machine.state == .suspended ? "Resume with ISO…" : "Start with ISO…", systemImage: "opticaldisc") { workspace.startInstaller(machine) }
+                Button(machine.state == .suspended ? "Resume with ISO" : "Start with ISO", systemImage: "opticaldisc") { workspace.startInstaller(machine) }
             }
         } else if machine.isRunning {
             if workspace.canSuspend(machine) {
                 Button("Suspend", systemImage: "pause") { workspace.perform(.suspend(machine)) }
             }
-            Button("Stop…", systemImage: "stop.fill") { workspace.confirmation = .stop(machine) }
+            Button("Stop", systemImage: "stop.fill") { workspace.confirmation = .stop(machine) }
         }
         if machine.isLocal {
-            Button("Configure…", systemImage: "slider.horizontal.3") { workspace.sheet = .configure(machine) }
+            Button("Configure", systemImage: "slider.horizontal.3") { workspace.sheet = .configure(machine) }
                 .keyboardShortcut("i")
                 .disabled(!machine.canEdit)
             Divider()
-            Button("Rename…", systemImage: "pencil") { workspace.sheet = .rename(machine) }
+            Button("Rename", systemImage: "pencil") { workspace.sheet = .rename(machine) }
                 .disabled(machine.state != .stopped)
-            Button("Duplicate…", systemImage: "plus.square.on.square") { workspace.sheet = .clone(machine) }
+            Button("Duplicate", systemImage: "plus.square.on.square") { workspace.sheet = .clone(machine) }
                 .keyboardShortcut("d")
                 .disabled(machine.state != .stopped)
-            Button("Export…", systemImage: "square.and.arrow.up") { workspace.export(machine) }
+            Button("Export", systemImage: "square.and.arrow.up") { workspace.export(machine) }
                 .disabled(machine.state != .stopped)
             Button("Show in Finder", systemImage: "folder") { workspace.reveal(machine) }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
         } else {
-            Button("Create Virtual Machine…", systemImage: "plus.rectangle.on.rectangle") {
+            Button("Create Virtual Machine", systemImage: "plus.rectangle.on.rectangle") {
                 workspace.sheet = .clone(machine)
             }
             Button("Copy Image Reference", systemImage: "doc.on.doc") { workspace.copy(machine.name) }
         }
         Divider()
-        Button(machine.isLocal ? "Delete…" : "Remove from Cache…", systemImage: "trash", role: .destructive) {
+        Button(machine.isLocal ? "Delete" : "Remove from Cache", systemImage: "trash", role: .destructive) {
             workspace.confirmation = .remove(machine)
         }
-        .keyboardShortcut(.delete)
+        // Let the search field handle Command-Delete as a text edit.
+        .keyboardShortcut(searchFocused == true ? nil : KeyboardShortcut(.delete))
         .disabled(!machine.canRemove)
     }
 }
@@ -131,8 +135,9 @@ extension Workspace {
 
     func export(_ machine: Machine) {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = machine.name + ".tvm"
         panel.allowedContentTypes = [UTType(filenameExtension: "tvm") ?? .data]
+        panel.isExtensionHidden = false
+        panel.nameFieldStringValue = machine.name + ".tvm"
         panel.prompt = "Export"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         perform(.exportArchive(machine, to: url))

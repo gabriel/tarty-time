@@ -48,11 +48,11 @@ struct MachineDetail: View {
             DetailGroup {
                 if let hardware = machine.hardware {
                     DetailRow("Processors", symbol: "cpu", color: .blue) {
-                        Text(hardware.cores == 1 ? "1 core" : "\(hardware.cores) cores")
+                        Text(hardware.processorDescription)
                     }
                     Divider()
                     DetailRow("Memory", symbol: "memorychip", color: .indigo) {
-                        Text(hardware.memoryMB.isMultiple(of: 1024) ? "\(hardware.memoryMB / 1024) GB" : "\(hardware.memoryMB) MB")
+                        Text(hardware.memoryDescription)
                     }
                     Divider()
                     DetailRow("Display", symbol: "display", color: .cyan) {
@@ -106,23 +106,12 @@ struct MachineDetail: View {
                 Label("Tart didn’t report a known state. Refresh the library before making changes.", systemImage: "exclamationmark.triangle")
                     .font(.callout)
             } else if machine.canStart {
-                Menu {
-                    Button("In Window", systemImage: "macwindow") { workspace.start(machine, mode: .window) }
-                    Button("Headless", systemImage: "terminal") { workspace.start(machine, mode: .headless) }
-                    if machine.hardware?.system == "Linux" {
-                        Divider()
-                        Button("With ISO…", systemImage: "opticaldisc") { workspace.startInstaller(machine) }
-                    }
-                } label: {
-                    Label(startTitle, systemImage: "play.fill").frame(minWidth: 65)
-                } primaryAction: {
-                    workspace.start(machine)
-                }
-                .buttonStyle(.borderedProminent)
-                Button("Configure…") { workspace.sheet = .configure(machine) }
+                StartMachineMenu(workspace: workspace, machine: machine)
+                    .buttonStyle(.borderedProminent)
+                Button("Configure") { workspace.sheet = .configure(machine) }
                     .disabled(!machine.canEdit)
             } else if machine.isRunning {
-                Button("Stop…", systemImage: "stop.fill") { workspace.confirmation = .stop(machine) }
+                Button("Stop", systemImage: "stop.fill") { workspace.confirmation = .stop(machine) }
                 if workspace.canSuspend(machine) {
                     Button("Suspend", systemImage: "pause.fill") { workspace.perform(.suspend(machine)) }
                 }
@@ -130,10 +119,36 @@ struct MachineDetail: View {
         }
         .frame(minHeight: 30)
     }
+}
 
-    private var startTitle: String {
+struct StartMachineMenu: View {
+    let workspace: Workspace
+    let machine: Machine
+    var compact = false
+
+    var body: some View {
         let action = machine.state == .suspended ? "Resume" : "Start"
-        return workspace.defaultMode == .headless ? "\(action) Headless" : action
+        let headless = workspace.defaultMode == .headless
+        Menu {
+            Button("In Window", systemImage: "macwindow") { workspace.start(machine, mode: .window) }
+            Button("Headless", systemImage: "terminal") { workspace.start(machine, mode: .headless) }
+            if !compact, machine.hardware?.system == "Linux" {
+                Divider()
+                Button("With ISO", systemImage: "opticaldisc") { workspace.startInstaller(machine) }
+            }
+        } label: {
+            if compact {
+                if headless { Label(action, systemImage: "terminal") }
+                else { Text(action) }
+            } else {
+                Label(headless ? "\(action) Headless" : action, systemImage: "play.fill")
+                    .frame(minWidth: 65)
+            }
+        } primaryAction: {
+            workspace.start(machine)
+        }
+        .accessibilityLabel("\(action) \(machine.name) (\(workspace.defaultMode.title))")
+        .help("\(action) \(machine.name) (\(workspace.defaultMode.title))")
     }
 }
 
@@ -151,7 +166,7 @@ struct ImageDetail: View {
                 .accessibilityHidden(true)
             Text(image.title).font(.title.bold()).textSelection(.enabled).multilineTextAlignment(.center)
             Text("Cached OCI Image").foregroundStyle(.secondary)
-            Button("Create Virtual Machine…", systemImage: "plus.rectangle.on.rectangle") {
+            Button("Create Virtual Machine", systemImage: "plus.rectangle.on.rectangle") {
                 workspace.sheet = .clone(machine)
             }
             .controlSize(.large).buttonStyle(.borderedProminent)
