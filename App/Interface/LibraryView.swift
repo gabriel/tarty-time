@@ -126,8 +126,8 @@ struct LibraryView: View {
                 ActivityView(workspace: workspace)
             }
             Menu {
-                Button("New Virtual Machine…", systemImage: "desktopcomputer") { workspace.sheet = .new }
-                Button("Pull OCI Image…", systemImage: "arrow.down.circle") { workspace.sheet = .pull }
+                Button("New Virtual Machine", systemImage: "desktopcomputer") { workspace.sheet = .new }
+                Button("Pull OCI Image", systemImage: "arrow.down.circle") { workspace.sheet = .pull }
             } label: {
                 Label("New", systemImage: "plus")
             } primaryAction: {
@@ -205,6 +205,26 @@ private struct LibrarySidebar: View {
 
     private func row(_ machine: Machine) -> some View {
         HStack(spacing: 10) {
+            MachineLabel(machine: machine)
+            if workspace.busy(machine) { ProgressView().controlSize(.small) }
+        }
+        .padding(.vertical, 5)
+        .accessibilityElement(children: .combine)
+        .tag(machine.id)
+        .help(machine.name)
+        .contextMenu {
+            MachineMenu(workspace: workspace, machine: machine)
+                .disabled(workspace.busy(machine) || !workspace.available)
+        }
+    }
+}
+
+struct MachineLabel: View {
+    let machine: Machine
+    var showHardware = false
+
+    var body: some View {
+        HStack(spacing: 10) {
             if machine.isLocal {
                 MachineArtwork(theme: Landscape(machine), thumbnail: true).frame(width: 37, height: 28)
             } else {
@@ -221,20 +241,23 @@ private struct LibrarySidebar: View {
                         Circle().fill(machine.isRunning ? .green : .orange).frame(width: 7, height: 7)
                     }
                     Text(machine.isLocal ? machine.state.title : ImageReference(machine.name).version)
-                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    if showHardware, let hardware = machine.hardware {
+                        Text("· \(hardware.processorDescription) · \(hardware.memoryDescription)")
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
-            if workspace.busy(machine) { ProgressView().controlSize(.small) }
         }
-        .padding(.vertical, 5)
-        .accessibilityElement(children: .combine)
-        .tag(machine.id)
-        .help(machine.name)
-        .contextMenu {
-            MachineMenu(workspace: workspace, machine: machine)
-                .disabled(workspace.busy(machine) || !workspace.available)
-        }
+    }
+}
+
+extension Hardware {
+    var processorDescription: String { cores == 1 ? "1 core" : "\(cores) cores" }
+    var memoryDescription: String {
+        memoryMB.isMultiple(of: 1024) ? "\(memoryMB / 1024) GB" : "\(memoryMB) MB"
     }
 }
 

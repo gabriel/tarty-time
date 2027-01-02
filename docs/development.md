@@ -16,7 +16,7 @@ TartyTime uses [Project Kit](https://github.com/gabriel/project-kit) for the Mac
 | `website/public` | Landing page, native app tour, installation help, artwork and locally hosted fonts |
 | `website/worker.js` | Signed Sparkle feed, channel downloads and resumable installers |
 
-The Mac UI follows [Swift Skills](https://github.com/gabriel/swift-skills/tree/ae912e5b91920b60a09c5e8599401ca9af73eaef/skills) guidance on framework ownership, forms, settings, window-scoped errors, dependencies and snapshots. The Mac app shares Hancho’s pins for [Swift Component Catalog](https://github.com/gabriel/swift-component-catalog), [Fritz](https://github.com/gabriel/fritz) and [swift-settings-ui](https://github.com/gabriel/swift-settings-ui). It uses FritzChatUI for appearance and window behavior, FritzState for SQLite, and FritzUpdates and FritzUpdateUI for optional update checks. [FormsUI](https://github.com/gabriel/swift-forms-ui) supplies native grouped editors, [ToastUI](https://github.com/gabriel/swift-toast) presents errors, and [SwiftUISnapshotTesting](https://github.com/gabriel/swiftui-snapshot-testing) renders test views.
+The Mac UI follows [Swift Skills](https://github.com/gabriel/swift-skills/tree/31b1145723523cf11bf55ce6e5a48107d1b4b185/skills) guidance on framework ownership, forms, menu bar panels, settings, window-scoped errors, dependencies and snapshots. The Mac app shares Hancho’s pins for [Swift Component Catalog](https://github.com/gabriel/swift-component-catalog), [Fritz](https://github.com/gabriel/fritz) and [swift-settings-ui](https://github.com/gabriel/swift-settings-ui). It uses FritzChatUI for appearance and window behavior, FritzState for SQLite, and FritzUpdates and FritzUpdateUI for optional update checks. [FormsUI](https://github.com/gabriel/swift-forms-ui) supplies native grouped editors, [ToastUI](https://github.com/gabriel/swift-toast) presents errors, and [SwiftUISnapshotTesting](https://github.com/gabriel/swiftui-snapshot-testing) renders test views.
 
 ## Build and test
 
@@ -34,7 +34,7 @@ Run `mise trust mise.toml` and `mise install` first. Tart is optional for compil
 
 The smoke tasks create their own temporary `TART_HOME`. The boot test downloads the [Alpine Linux](https://www.alpinelinux.org/downloads/) virtual ARM64 installer pinned in `scripts/smoke-vm.sh`, verifies its SHA-256 digest and mounts it read-only. Set `TARTYTIME_TEST_ISO` to an existing ARM64 Linux ISO to skip the download. Set `TARTYTIME_SMOKE=1` when invoking `mise smoke-vm` to run both integration tests together.
 
-Window tests use a synthetic inventory, a temporary profile database and separate preferences. ScreenCaptureKit captures only the test process’s own windows. To refresh the README images, run `mise test-ui` and copy `library.png`, `running-dark.png` and `hardware-sheet.png` into `docs/images`, renaming the last one to `hardware.png`.
+Window tests use a synthetic inventory, a temporary profile database and separate preferences. ScreenCaptureKit captures only the test process’s own windows. To refresh the README images, run `mise test-ui` and copy `library.png`, `running-dark.png`, `menu-bar-dark.png` and `hardware-sheet.png` into `docs/images`, renaming the last one to `hardware.png`.
 
 For the website, review the same fixtures and the new machine sheet before exporting them as WebP. Keep personal VM names, paths, and addresses out of public images.
 

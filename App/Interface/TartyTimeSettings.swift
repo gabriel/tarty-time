@@ -7,7 +7,7 @@ import SettingsUI
 import SwiftUI
 
 struct TartyTimeSettings: View {
-    private enum Pane { case general, tart, shortcuts, updates }
+    private enum Pane { case general, menuBar, tart, shortcuts, updates }
     @State private var selection = Pane.general
     @AppStorage("appearance") private var appearance = AppAppearance.system
     @AppStorage(UpdatePreferences.key) private var channel = AppUpdateChannel.release.rawValue
@@ -17,7 +17,9 @@ struct TartyTimeSettings: View {
     private var panes: [SettingsPane<Pane>] {
         [
             SettingsPane("General", systemImage: "gearshape.fill", color: .gray, id: Pane.general,
-                         keywords: ["Appearance", "Menu Bar", "Refresh", "Headless", "SSH"]),
+                         keywords: ["Appearance", "Refresh", "Headless", "SSH", "Start Mode"]),
+            SettingsPane("Menu Bar", systemImage: "menubar.rectangle", color: .teal, id: Pane.menuBar,
+                         keywords: ["Menubar", "Status Item", "Stopped", "Hardware", "CPU", "Memory"]),
             SettingsPane("Tart", systemImage: "terminal.fill", color: .indigo, id: Pane.tart,
                          keywords: ["Command Line", "Executable", "Library"]),
             SettingsPane("Shortcuts", systemImage: "keyboard.fill", color: .blue, id: Pane.shortcuts),
@@ -31,6 +33,7 @@ struct TartyTimeSettings: View {
             Group {
                 switch pane {
                 case .general: general
+                case .menuBar: menuBar
                 case .tart: tart
                 case .shortcuts: shortcuts
                 case .updates: updates
@@ -48,7 +51,6 @@ struct TartyTimeSettings: View {
                 SettingsPicker("Appearance", selection: $appearance, style: .segmented) {
                     ForEach(AppAppearance.allCases) { option in Text(option.title).tag(option) }
                 }
-                SettingsToggle("Show TartyTime in the menu bar", isOn: $workspace.showMenuBar)
                 SettingsPicker("Refresh library", selection: $workspace.refreshSeconds) {
                     Text("Manually").tag(0)
                     ForEach([5, 10, 30, 60], id: \.self) { seconds in
@@ -73,21 +75,43 @@ struct TartyTimeSettings: View {
         }
     }
 
+    private var menuBar: some View {
+        SettingsForm {
+            Section {
+                SettingsToggle("Show TartyTime in the menu bar", isOn: $workspace.showMenuBar)
+            } header: {
+                Text("Menu Bar")
+            } footer: {
+                Text("Keep TartyTime available when you close the library. Click the display icon to manage local virtual machines.")
+            }
+            Section("Virtual Machines") {
+                SettingsToggle("Expand stopped machines",
+                               subtitle: "You can also collapse or expand this list in the menu bar.",
+                               isOn: $workspace.expandStoppedMachines)
+                SettingsToggle("Show CPU and memory",
+                               subtitle: "Show the cores and memory assigned to each machine.",
+                               isOn: $workspace.showMenuBarHardware)
+            }
+            .disabled(!workspace.showMenuBar)
+        }
+    }
+
     private var tart: some View {
         SettingsForm {
             Section {
                 SettingsRow("Tart", subtitle: workspace.version.isEmpty ? "Version unavailable" : "Version \(workspace.version)") {
-                    Button("Choose…") { workspace.chooseTart() }
+                    FritzButton("Choose") { workspace.chooseTart() }
                         .disabled(!workspace.canChangeExecutable)
                 }
                 if let url = workspace.client.executable {
                     Text(url.path).textSelection(.enabled).font(.system(.callout, design: .monospaced))
                 }
                 if !workspace.customPath.isEmpty {
-                    Button("Use Automatic Detection") { workspace.setExecutable("") }
+                    FritzButton("Use Automatic Detection") { workspace.setExecutable("") }
                         .disabled(!workspace.canChangeExecutable)
                 }
                 Link("Tart Documentation", destination: URL(string: "https://tart.run/quick-start/")!)
+                    .buttonStyle(.link)
             } header: {
                 Text("Command Line")
             } footer: {
@@ -95,7 +119,7 @@ struct TartyTimeSettings: View {
             }
             Section {
                 SettingsRow("Tart home", subtitle: "\(workspace.client.library.home.path)") {
-                    Button("Show in Finder") { NSWorkspace.shared.open(workspace.client.library.home) }
+                    FritzButton("Show in Finder") { NSWorkspace.shared.open(workspace.client.library.home) }
                 }
             } header: {
                 Text("Library")
@@ -128,7 +152,7 @@ struct TartyTimeSettings: View {
         SettingsForm {
             Section {
                 SettingsRow("TartyTime", subtitle: "Version \(UpdatePreferences.version)") {
-                    Button("Check for Updates") { updater.checkForUpdates() }
+                    FritzButton("Check for Updates") { updater.checkForUpdates() }
                         .disabled(!updater.canCheckForUpdates)
                 }
                 AppUpdateChannelPicker(selection: $channel, updater: updater, channels: UpdatePreferences.channels)
