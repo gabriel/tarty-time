@@ -17,6 +17,7 @@ struct NewMachineView: View {
     @State private var ipsw: URL?
     @State private var iso: URL?
     @State private var archive: URL?
+    @State private var fileError: String?
     @FocusState private var focusName: Bool
 
     init(workspace: Workspace, pullOnly: Bool = false, file: URL? = nil) {
@@ -46,10 +47,33 @@ struct NewMachineView: View {
     }
 
     private var source: CloneSource {
-        if let image = workspace.machines.first(where: { $0.name == reference && !$0.isLocal }) {
+        let id = ImageReference(reference).id
+        if let image = workspace.machines.first(where: { $0.id == id }) {
             return .machine(image)
         }
         return .image(reference)
+    }
+
+    private var selectedFile: URL? {
+        switch method {
+        case .image: nil
+        case .mac: ipsw
+        case .linux: iso
+        case .archive: archive
+        }
+    }
+
+    private func validateFile() {
+        fileError = nil
+        guard let file = selectedFile else { return }
+        do {
+            switch method {
+            case .image: break
+            case .mac: try Validation.checkFile(file, type: "ipsw")
+            case .linux: try Validation.linuxISO(file)
+            case .archive: try Validation.checkFile(file, type: "tvm")
+            }
+        } catch { fileError = error.localizedDescription }
     }
 
     private var validation: String? {
@@ -63,10 +87,9 @@ struct NewMachineView: View {
                 }
             case .linux, .mac:
                 if !disk.isEmpty, !(1...65535).contains(Int(disk) ?? 0) { return "Enter a disk capacity between 1 and 65,535 GB." }
-                if method == .linux, let iso { try Validation.linuxISO(iso) }
             case .archive: break
             }
-            return nil
+            return fileError
         } catch { return error.localizedDescription }
     }
 
@@ -121,11 +144,15 @@ struct NewMachineView: View {
             SheetActions(label: actionLabel,
                          error: validation, disabled: command == nil || !workspace.available) {
                 guard let command else { return }
-                workspace.sheet = nil
-                workspace.perform(command, startWithISO: method == .linux ? iso : nil)
+                validateFile()
+                guard fileError == nil else { return }
+                if workspace.perform(command, startWithISO: method == .linux ? iso : nil) != nil {
+                    workspace.sheet = nil
+                }
             }
         }
         .frame(width: 510)
+        .onChange(of: selectedFile, initial: true) { validateFile() }
         .onAppear { focusName = !pullOnly }
     }
 
@@ -183,9 +210,12 @@ struct NewMachineView: View {
     }
 
     private func filePicker(_ title: LocalizedStringKey, type: String, selection: Binding<URL?>) -> some View {
-        FormRow(title) {
+        HStack(spacing: 12) {
+            Text(title)
+            Spacer(minLength: 4)
             Text(selection.wrappedValue?.lastPathComponent ?? (type == "ipsw" ? "Latest macOS" : "No file selected"))
                 .lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
+                .help(selection.wrappedValue?.path ?? "")
             if selection.wrappedValue != nil {
                 Button("Clear", systemImage: "xmark.circle.fill") { selection.wrappedValue = nil }
                     .labelStyle(.iconOnly).buttonStyle(.plain)
@@ -195,9 +225,12 @@ struct NewMachineView: View {
                 panel.allowedContentTypes = [UTType(filenameExtension: type) ?? .data]
                 guard panel.runModal() == .OK, let url = panel.url else { return }
                 selection.wrappedValue = url
+                // Re-selecting a repaired file at the same URL doesn't trigger onChange.
+                validateFile()
                 if type == "tvm", name.isEmpty { name = url.deletingPathExtension().lastPathComponent }
             }
         }
+        .accessibilityElement(children: .contain)
     }
 }
 

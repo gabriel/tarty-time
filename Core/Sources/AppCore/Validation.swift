@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import RegexBuilder
 
 public enum Validation {
     static func isComponent(_ name: String) -> Bool {
@@ -19,11 +20,25 @@ public enum Validation {
     }
 
     public static func image(_ reference: String) throws {
-        let parts = reference.split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count >= 2, !reference.hasPrefix("-"),
-              parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
-              reference.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "/:._-@".contains($0)) }),
-              !parts[0].contains("@"), !reference.hasSuffix(":"), !reference.hasSuffix("@") else {
+        let component = /[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*/
+        let image = Regex {
+            /[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*(?::([0-9]+))?/
+            OneOrMore {
+                "/"
+                component
+            }
+            Optionally {
+                ChoiceOf {
+                    Regex {
+                        ":"
+                        component
+                    }
+                    /@sha256:[a-fA-F0-9]{64}/
+                }
+            }
+        }
+        guard let match = reference.wholeMatch(of: image),
+              match.1.map({ (UInt16($0) ?? 0) > 0 }) ?? true else {
             throw TartError("Enter a Tart image such as ghcr.io/cirruslabs/ubuntu:latest.")
         }
     }
@@ -40,9 +55,12 @@ public enum Validation {
         try checkFile(url, type: "iso")
     }
 
-    static func checkFile(_ url: URL, type: String) throws {
+    public static func checkFile(_ url: URL, type: String) throws {
+        // URL caches resource values. The selection can change on disk while
+        // the sheet is open, so check the current directory entry each time.
+        var info = stat()
         guard url.isFileURL, url.pathExtension.lowercased() == type,
-              (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+              lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
               FileManager.default.isReadableFile(atPath: url.path) else {
             throw TartError("Choose a readable .\(type) file on this Mac.")
         }
@@ -91,6 +109,9 @@ public struct RunOptions: Codable, Equatable, Sendable {
 
     public init() {}
 
+    /// Keep the audio preference for when the user turns suspension off.
+    public var playsAudio: Bool { audio && !suspendable }
+
     public func validate() throws {
         if !sshUser.isEmpty && !Validation.user(sshUser) {
             throw TartError("Use letters, numbers, dashes, periods or underscores in the SSH user.")
@@ -112,7 +133,7 @@ public struct RunOptions: Codable, Equatable, Sendable {
         try validate()
         var arguments: [String] = []
         if !clipboard { arguments.append("--no-clipboard") }
-        if !audio { arguments.append("--no-audio") }
+        if !playsAudio { arguments.append("--no-audio") }
         if suspendable { arguments.append("--suspendable") }
         if hostOnlyNetwork { arguments.append("--net-host") }
         for share in shares {

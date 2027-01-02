@@ -1,4 +1,5 @@
 import Foundation
+import Virtualization
 
 public struct TartError: LocalizedError, Equatable, Sendable {
     public let message: String
@@ -69,6 +70,13 @@ public struct ImageReference: Equatable, Sendable {
 
     public init(_ text: String) { self.text = text }
 
+    /// Tart lists an implicit tag as ":latest". A registry port isn't a tag.
+    public var id: MachineID {
+        let component = text.split(separator: "/", omittingEmptySubsequences: false).last ?? ""
+        let explicit = component.contains(":") || component.contains("@")
+        return MachineID(explicit ? text : text + ":latest", source: .oci)
+    }
+
     public var title: String {
         let component = text.split(separator: "/").last ?? Substring(text)
         return String(component.prefix { $0 != ":" && $0 != "@" })
@@ -104,6 +112,21 @@ public struct Display: Decodable, Equatable, Sendable {
 }
 
 public struct Hardware: Equatable, Sendable {
+    private var minimumCores = VZVirtualMachineConfiguration.minimumAllowedCPUCount
+    private var minimumMemoryMB = Int(VZVirtualMachineConfiguration.minimumAllowedMemorySize / 1_048_576)
+
+    public var coreRange: ClosedRange<Int> {
+        // A larger imported VM can keep its original count up to the framework limit.
+        let count = max(cores, ProcessInfo.processInfo.processorCount)
+        let limit = min(count, VZVirtualMachineConfiguration.maximumAllowedCPUCount)
+        return minimumCores...max(minimumCores, limit)
+    }
+
+    public var memoryRangeMB: ClosedRange<Int> {
+        let limit = Int(VZVirtualMachineConfiguration.maximumAllowedMemorySize / 1_048_576)
+        return minimumMemoryMB...max(minimumMemoryMB, limit)
+    }
+
     public let system: String
     public var cores: Int
     public var memoryMB: Int
@@ -130,6 +153,8 @@ public struct Hardware: Equatable, Sendable {
     static func load(from directory: URL) throws -> Hardware {
         struct Configuration: Decodable {
             let os: String?
+            let cpuCountMin: Int?
+            let memorySizeMin: Int?
             let cpuCount: Int
             let memorySize: Int
             let macAddress: String
@@ -145,12 +170,21 @@ public struct Hardware: Equatable, Sendable {
         case "darwin", "macos", nil: "macOS"
         default: config.os ?? "Unknown"
         }
-        return Hardware(
+        var hardware = Hardware(
             system: system, cores: config.cpuCount, memoryMB: config.memorySize / 1_048_576,
             display: config.display ?? Display(width: 1024, height: 768),
             displayRefit: config.displayRefit ?? false, macAddress: config.macAddress,
             diskFormat: config.diskFormat ?? "raw"
         )
+        // Tart records the restore image's requirements for macOS. Linux
+        // configurations also contain these fields but permit smaller guests.
+        if system == "macOS" {
+            hardware.minimumCores = max(hardware.minimumCores, config.cpuCountMin ?? 0)
+            if let bytes = config.memorySizeMin, bytes > 0 {
+                hardware.minimumMemoryMB = max(hardware.minimumMemoryMB, (bytes - 1) / 1_048_576 + 1)
+            }
+        }
+        return hardware
     }
 }
 

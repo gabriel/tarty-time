@@ -1,5 +1,6 @@
 import AppCore
 import Foundation
+import SwiftUI
 import XCTest
 @testable import TartyTimeApp
 
@@ -45,7 +46,10 @@ actor SampleTart: TartServing {
                 self.nextExitState = nil
             }
         case .remove(let vm): inventory.removeAll { $0.id == vm.id }
-        case .pull:
+        case .pull(let reference):
+            if inventory.contains(where: { !$0.isLocal && ($0.name == reference || $0.name == reference + ":latest") }) {
+                return ""
+            }
             progress("Receiving layers")
             try await Task.sleep(for: .seconds(20))
         default: break
@@ -156,6 +160,18 @@ final class Fixture {
         XCTAssertEqual(actions.last, .run(suspended, mode: .window, options: RunOptions(), iso: iso))
         XCTAssertEqual(workspace.selected?.state, .stopped)
         XCTAssertNil(workspace.installer(for: suspended))
+    }
+
+    func testCheckingAnUnavailableTartPathExplainsHowToRecover() async throws {
+        let fixture = try await Fixture(machines: [], installed: false)
+        defer { fixture.clean() }
+        let workspace = fixture.workspace
+        let path = fixture.root.appending(path: "missing/tart").path
+        workspace.setExecutable(path)
+        XCTAssertFalse(workspace.available)
+        XCTAssertNil(workspace.client.executable)
+        XCTAssertEqual(workspace.customPath, path)
+        XCTAssertTrue(workspace.toasts.pending.contains { $0.message.contains("choose an existing copy") })
     }
 
     func testOpenRequiresOneLocalFileAndNeverRunsWithoutConfirmation() async throws {
@@ -277,6 +293,27 @@ final class Fixture {
         XCTAssertEqual(workspace.selected?.directoryID, "replacement")
     }
 
+    func testShareEditsFollowTheFolderAcrossRemovalAndIgnoreLateWrites() {
+        let first = SharedFolder(url: URL(filePath: "/first"))
+        let second = SharedFolder(url: URL(filePath: "/second"))
+        var folders = [first, second]
+        let shares = Binding(get: { folders }, set: { folders = $0 })
+        let firstFields = shares.binding(for: first)
+        let secondFields = shares.binding(for: second)
+        firstFields.name.wrappedValue = "invalid:name"
+        XCTAssertEqual(folders.first?.name, "invalid:name")
+        folders.removeFirst()
+        firstFields.name.wrappedValue = "late edit"
+        firstFields.readOnly.wrappedValue = false
+        XCTAssertEqual(folders, [second])
+        secondFields.name.wrappedValue = "Renamed"
+        XCTAssertEqual(folders.first?.name, "Renamed")
+        folders.removeAll()
+        XCTAssertEqual(secondFields.wrappedValue.id, second.id)
+        secondFields.name.wrappedValue = "Another late edit"
+        XCTAssertTrue(folders.isEmpty)
+    }
+
     func testSharedFoldersSurviveRenameOnlyAndAreIsolatedByLibrary() async throws {
         let fixture = try await Fixture()
         defer { fixture.clean() }
@@ -332,5 +369,20 @@ final class Fixture {
         XCTAssertFalse(workspace.hasActiveWork)
         workspace.clearFinished()
         XCTAssertTrue(workspace.activities.isEmpty)
+    }
+
+    func testUntaggedPullReservesAndSelectsTheLatestTag() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.clean() }
+        let workspace = fixture.workspace
+        let image = try XCTUnwrap(workspace.machines.first { !$0.isLocal })
+        let repository = String(image.name.dropLast(":latest".count))
+        let pull = try XCTUnwrap(workspace.perform(.pull(repository)))
+        XCTAssertTrue(workspace.busy(image))
+        XCTAssertNil(workspace.perform(.pull(image.name)))
+        XCTAssertNil(workspace.perform(.clone(.image(image.name), name: "New VM")))
+        await pull.task?.value
+        XCTAssertEqual(pull.phase, .completed)
+        XCTAssertEqual(workspace.selected, image)
     }
 }

@@ -33,12 +33,13 @@ struct LibraryCommands: Commands {
             }
             Button("Refresh Library") { workspace.reload() }
                 .keyboardShortcut("r")
-                .disabled(workspace.refreshing)
+                .disabled(workspace.client.executable == nil || workspace.refreshing)
             Button("Show Activity") {
                 openWindow(id: "library")
                 workspace.showActivity = true
             }
             .keyboardShortcut("0", modifiers: [.command, .option])
+            .disabled(workspace.client.executable == nil)
         }
         CommandGroup(replacing: .help) {
             Link("TartyTime Help", destination: URL(string: "https://tartytime.gabrielh-612.workers.dev/#start")!)
@@ -54,11 +55,13 @@ struct LibraryCommands: Commands {
 
 extension FocusedValues {
     @Entry var activeLibrary: Workspace?
+    @Entry var librarySearchFocused: Bool?
 }
 
 struct MachineMenu: View {
     let workspace: Workspace
     let machine: Machine
+    @FocusedValue(\.librarySearchFocused) private var searchFocused
 
     var body: some View {
         if machine.canStart {
@@ -103,7 +106,8 @@ struct MachineMenu: View {
         Button(machine.isLocal ? "Delete" : "Remove from Cache", systemImage: "trash", role: .destructive) {
             workspace.confirmation = .remove(machine)
         }
-        .keyboardShortcut(.delete)
+        // Let the search field handle Command-Delete as a text edit.
+        .keyboardShortcut(searchFocused == true ? nil : KeyboardShortcut(.delete))
         .disabled(!machine.canRemove)
     }
 }
@@ -131,8 +135,9 @@ extension Workspace {
 
     func export(_ machine: Machine) {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = machine.name + ".tvm"
         panel.allowedContentTypes = [UTType(filenameExtension: "tvm") ?? .data]
+        panel.isExtensionHidden = false
+        panel.nameFieldStringValue = machine.name + ".tvm"
         panel.prompt = "Export"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         perform(.exportArchive(machine, to: url))

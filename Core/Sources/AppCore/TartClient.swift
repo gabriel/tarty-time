@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 public typealias CommandProgress = @Sendable (String) -> Void
@@ -53,6 +54,30 @@ public struct TartClient: TartServing {
 
     public func execute(_ command: TartCommand, progress: @escaping CommandProgress) async throws -> String {
         guard let executable else { throw TartError("Choose the Tart executable in Settings.") }
+        guard case let .exportArchive(machine, destination) = command else {
+            return try await run(command, executable: executable, progress: progress)
+        }
+
+        // Tart writes directly to its output file, including on cancellation.
+        // Stage on the destination volume and publish without replacing a file
+        // that appeared while the export was running.
+        _ = try command.arguments()
+        let staging = destination.deletingLastPathComponent().appending(path: ".tartytime-\(UUID())")
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let archive = staging.appending(path: "archive.tvm")
+        let output = try await run(.exportArchive(machine, to: archive), executable: executable, progress: progress)
+        try Task.checkCancellation()
+        guard renamex_np(archive.path, destination.path, UInt32(RENAME_EXCL)) == 0 else {
+            let code = errno
+            if code == EEXIST { throw TartError.archiveExists }
+            throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
+        }
+        return output
+    }
+
+    private func run(_ command: TartCommand, executable: URL, progress: @escaping CommandProgress) async throws -> String {
         var environment = ProcessInfo.processInfo.environment
         environment["TART_HOME"] = library.home.path
         environment["TART_NO_AUTO_PRUNE"] = "1"
