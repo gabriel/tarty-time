@@ -84,7 +84,7 @@ struct LibraryView: View {
                 Text(error).textSelection(.enabled)
             } actions: {
                 Button("Try Again") { workspace.reload() }
-                SettingsLink()
+                SettingsLink { Label("Settings", systemImage: "gearshape") }
             }
         } else if !workspace.loaded {
             ProgressView("Opening Library…")
@@ -191,7 +191,7 @@ private struct LibrarySidebar: View {
                         ProgressView().controlSize(.small)
                         VStack(alignment: .leading) {
                             Text(transfer.title).fontWeight(.medium)
-                            Text(transfer.message.isEmpty ? "In progress…" : transfer.message)
+                            Text(transfer.message.isEmpty ? "In progress" : transfer.message)
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         .lineLimit(1)
