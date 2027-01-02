@@ -32,6 +32,19 @@ import XCTest
         window.appearance = NSAppearance(named: .aqua)
         workspace.select(workspace.machines[0].id)
         try await capture(window, "library-compact")
+        await fixture.tart.setVersion("2.39.0")
+        await workspace.refresh()
+        try await capture(window, "tart-read-only")
+        XCTAssertFalse(workspace.available)
+        XCTAssertNil(workspace.libraryError)
+        XCTAssertEqual(list.selectedRow, firstRow)
+        await fixture.tart.setVersion("3.0.0")
+        await workspace.refresh()
+        try await capture(window, "tart-unsupported")
+        XCTAssertNotNil(workspace.libraryError)
+        await fixture.tart.setVersion("2.43.0")
+        await workspace.refresh()
+        XCTAssertTrue(workspace.available)
         workspace.query = "Ubuntu"
         XCTAssertEqual(workspace.visible.count, 2)
         await fixture.tart.setMachines([])
@@ -106,6 +119,8 @@ import XCTest
         window.setContentSize(CGSize(width: 660, height: 420))
         try await capture(window, "menu-bar-settings")
         window.setContentSize(CGSize(width: 740, height: 530))
+        await fixture.tart.setVersion("2.42.0")
+        await workspace.refresh()
         sidebar.selectRowIndexes(IndexSet(integer: sidebar.selectedRow + 1), byExtendingSelection: false)
         try await capture(window, "tart-settings")
         sidebar.selectRowIndexes(IndexSet(integer: sidebar.numberOfRows - 1), byExtendingSelection: false)
@@ -164,6 +179,10 @@ import XCTest
         await workspace.refresh()
         let scrolling = try await snapshot("menu-bar-long")
         XCTAssertGreaterThan(scrolling, expanded)
+        await fixture.tart.setVersion("2.39.0")
+        await workspace.refresh()
+        _ = try await snapshot("menu-bar-read-only")
+        await fixture.tart.setVersion("2.43.0")
         await fixture.tart.failRefresh(TartError("Unavailable"))
         await workspace.refresh()
         _ = try await snapshot("menu-bar-error")
@@ -171,8 +190,8 @@ import XCTest
         await fixture.tart.setMachines([])
         await workspace.refresh()
         _ = try await snapshot("menu-bar-empty")
-        let actions = await fixture.tart.executed
-        XCTAssertEqual(actions, [.version])
+        let actions = await fixture.tart.actions
+        XCTAssertTrue(actions.isEmpty)
     }
 
     private func host(_ view: some View, size: CGSize) -> NSWindow {

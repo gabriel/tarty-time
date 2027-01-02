@@ -45,8 +45,7 @@ struct ConfigurationView: View {
 
     private var validation: String? {
         do {
-            try options.validate()
-            _ = try TartCommand.configure(machine, hardware: proposed, diskGB: Int(disk)).arguments()
+            try workspace.validateConfiguration(machine, hardware: proposed, diskGB: Int(disk), options: options)
             return nil
         } catch { return error.localizedDescription }
     }

@@ -1,0 +1,26 @@
+#!/bin/bash
+#MISE description="Check the CLI contract against pinned Tart releases in disposable libraries"
+set -euo pipefail
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/tartytime-cli.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+check_tart_release() {
+  local version=$1 checksum=$2
+  local dir="$work/$version"
+  mkdir "$dir"
+  echo "Testing Tart $version"
+  curl --proto '=https' --fail --silent --show-error --location --retry 2 --max-time 120 \
+    -o "$dir/tart.tar.gz" "https://github.com/openai/tart/releases/download/$version/tart.tar.gz"
+  (cd "$dir" && echo "$checksum  tart.tar.gz" | shasum -a 256 -c -)
+  tar -xzf "$dir/tart.tar.gz" -C "$dir"
+  codesign --verify --deep --strict "$dir/tart.app"
+  TARTYTIME_TEST_TART="$dir/tart.app/Contents/MacOS/tart" \
+    swift test --package-path Core --filter TartCompatibilityTests/installedRelease
+}
+
+# Check read-only access, the first release with stable directory timestamps
+# and a recent version that preserves displayRefit without an explicit flag.
+check_tart_release 2.32.1 8554ab4f7fc12afe52f9b7e3093a935673cbac737a83973d2db7a0683c814529
+check_tart_release 2.40.0 be0e525ea0aa40e6f1c14f9374df255238d6c05c83e9f01e8d400d245cef7b0c
+check_tart_release 2.43.0 5816bc7d7c292bea1255a0f6a394d3765b07fe776ed899cf8e8de4459a2c1411

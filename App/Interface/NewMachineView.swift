@@ -78,6 +78,7 @@ struct NewMachineView: View {
 
     private var validation: String? {
         do {
+            if let command, let issue = workspace.version?.incompatibility(for: command) { return issue }
             if !pullOnly, !name.isEmpty { try workspace.validateDestination(MachineID(name)) }
             switch method {
             case .image:
@@ -258,7 +259,12 @@ struct NameView: View {
         _name = State(initialValue: suggested)
     }
 
+    private var command: TartCommand {
+        rename ? .rename(machine, to: name) : .clone(.machine(machine), name: name)
+    }
+
     private var error: String? {
+        if let issue = workspace.version?.incompatibility(for: command) { return issue }
         if name.isEmpty || (rename && name == machine.name) { return nil }
         do { try workspace.validateDestination(MachineID(name)) }
         catch { return error.localizedDescription }
@@ -280,7 +286,7 @@ struct NameView: View {
             SheetActions(label: rename ? "Rename" : machine.isLocal ? "Duplicate" : "Create",
                          error: error, disabled: !workspace.available || workspace.busy(machine) || name.isEmpty || name == machine.name) {
                 workspace.sheet = nil
-                workspace.perform(rename ? .rename(machine, to: name) : .clone(.machine(machine), name: name))
+                workspace.perform(command)
             }
         }
         .frame(width: 460)

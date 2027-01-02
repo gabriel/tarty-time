@@ -58,6 +58,9 @@ struct MachinePanel: View {
                 Text("Try refreshing or open the library for details.").foregroundStyle(.secondary)
             } else if !workspace.loaded {
                 Text("Opening Library…").font(.headline)
+            } else if let reason = workspace.version?.readOnlyReason {
+                Label("Read-Only Library", systemImage: "lock").font(.headline)
+                Text(reason).foregroundStyle(.secondary)
             } else {
                 Text("No Local Machines").font(.headline)
                 Text("Create or import a virtual machine in the library.").foregroundStyle(.secondary)

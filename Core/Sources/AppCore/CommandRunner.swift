@@ -61,7 +61,11 @@ enum CommandRunner {
             let message = diagnostic.isEmpty ? try output.tail(8192) : diagnostic
             throw TartError(message.isEmpty ? "Tart exited with status \(process.terminationStatus)." : message)
         }
-        return try output.tail(arguments.first == "list" ? 16_777_216 : 8192)
+        switch arguments.first {
+        case "list": return try output.response(limit: 16_777_216)
+        case "--version", "ip", "exec": return try output.response(limit: 8192)
+        default: return try output.tail(8192)
+        }
     }
 
     /// Separate reader/writer offsets let the UI sample progress without
@@ -78,6 +82,16 @@ enum CommandRunner {
             writer = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
             defer { try? FileManager.default.removeItem(at: url) }
             reader = try FileHandle(forReadingFrom: url)
+        }
+
+        // Protocol responses must be complete. Lossy UTF-8 conversion can
+        // silently change the name of the VM a command would act on.
+        func response(limit: Int) throws -> String {
+            let data = try reader.read(upToCount: limit + 1) ?? Data()
+            guard data.count <= limit, let text = String(data: data, encoding: .utf8) else {
+                throw TartError("Tart returned an oversized or invalid response. Check the selected version in Settings → Tart.")
+            }
+            return text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
 
         func tail(_ limit: Int) throws -> String {

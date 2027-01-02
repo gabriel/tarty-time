@@ -25,7 +25,7 @@ enum Confirmation {
 final class Workspace {
     private(set) var client: any TartServing
     private(set) var machines: [Machine] = []
-    private(set) var version = ""
+    private(set) var version: TartVersion?
     private(set) var refreshing = false
     private(set) var loaded = false
     private(set) var libraryError: String?
@@ -101,7 +101,7 @@ final class Workspace {
 
     var selected: Machine? { machines.first { $0.id == selection && $0.matches(query) } }
     var visible: [Machine] { machines.filter { $0.matches(query) } }
-    var available: Bool { client.executable != nil && loaded && libraryError == nil }
+    var available: Bool { client.executable != nil && loaded && libraryError == nil && version?.readOnlyReason == nil }
     var hasActiveWork: Bool { installStatus != nil || saving != nil || activities.contains { $0.isPending && !$0.isSession } }
     var canChangeExecutable: Bool { installStatus == nil && saving == nil && !activities.contains(where: \.isPending) }
     var customPath: String { defaults.string(forKey: "tartPath") ?? "" }
@@ -182,9 +182,10 @@ final class Workspace {
 
     func setExecutable(_ path: String) {
         guard canChangeExecutable else { return }
+        request += 1
         defaults.set(path, forKey: "tartPath")
         client = TartClient(executable: TartClient.locate(override: path), library: client.library)
-        version = ""
+        version = nil
         loaded = false
         libraryError = nil
         machines = []
@@ -204,9 +205,16 @@ final class Workspace {
         defer { if token == request { refreshing = false } }
         guard client.executable != nil else { return }
         refreshing = true
+        var detected: TartVersion?
         do {
+            // Keep Settings useful even when this release can't list VMs.
+            let release = try await client.detectedVersion()
+            guard token == request else { return }
+            detected = release
+            if let issue = release.incompatibility(for: .list) { throw TartError(issue) }
             let result = try await client.list()
             guard token == request else { return }
+            version = release
             if machines != result { machines = result }
             for key in media.keys {
                 let attached = result.contains { $0.directoryID == key && ($0.isRunning || $0.state == .suspended) }
@@ -216,13 +224,11 @@ final class Workspace {
             reconcileSelection()
             loaded = true
             libraryError = nil
-            if version.isEmpty, let text = try? await client.execute(.version), token == request {
-                version = text
-            }
         } catch is CancellationError {
             return
         } catch {
             guard token == request else { return }
+            version = detected
             libraryError = error.localizedDescription
         }
     }
@@ -250,6 +256,7 @@ final class Workspace {
         let source = command.subject
         if let source, busy(source) { return nil }
         do {
+            if let issue = version?.incompatibility(for: command) { throw TartError(issue) }
             if let iso { try Validation.linuxISO(iso) }
             if let destination = command.destination { try validateDestination(destination) }
             if case .clone(let origin, _) = command, activities.contains(where: { $0.involves(origin.id) }) {
@@ -270,7 +277,7 @@ final class Workspace {
         activity.task = Task { [activity] in
             defer { activity.task = nil }
             do {
-                if source != nil || command.destination?.source == .local {
+                if source != nil || command.destination != nil {
                     let latest = try await client.list()
                     if let source { try verify(source, in: latest) }
                     if let destination = command.destination, destination.source == .local {
@@ -330,11 +337,25 @@ final class Workspace {
         return .run(created, mode: .window, options: RunOptions(), iso: iso)
     }
 
+    func validateConfiguration(_ machine: Machine, hardware: Hardware, diskGB: Int?, options: RunOptions) throws {
+        try options.validate()
+        let change = TartCommand.configure(machine, hardware: hardware, diskGB: diskGB)
+        _ = try change.arguments()
+        if machine.hardware != hardware || machine.diskGB != diskGB,
+           let issue = version?.incompatibility(for: change) {
+            throw TartError(issue)
+        }
+        if options != self.options(for: machine),
+           let issue = version?.incompatibility(for: .run(machine, mode: defaultMode, options: options)) {
+            throw TartError(issue)
+        }
+    }
+
     func save(_ machine: Machine, hardware: Hardware, diskGB: Int?, options: RunOptions) async throws {
         guard available, !busy(machine), saving == nil, machine.canEdit, let key = machine.directoryID else {
             throw TartError("The virtual machine is unavailable. Refresh the library and try again.")
         }
-        try options.validate()
+        try validateConfiguration(machine, hardware: hardware, diskGB: diskGB, options: options)
         saving = machine.id
         defer { saving = nil }
         do {
@@ -354,6 +375,9 @@ final class Workspace {
     /// A dialog or menu may have stayed open while another program replaced
     /// or started a VM. Compare against a fresh inventory before acting.
     private func verify(_ machine: Machine, in inventory: [Machine]) throws {
+        guard !machine.isLocal || machine.directoryID != nil else {
+            throw TartError("Couldn’t verify the location of “\(machine.title)”. Check the Tart library in Settings before making changes.")
+        }
         let latest = inventory.first { $0.id == machine.id }
         guard let latest, latest.directoryID == machine.directoryID, latest.state == machine.state,
               latest.hardware == machine.hardware, latest.diskGB == machine.diskGB else {
