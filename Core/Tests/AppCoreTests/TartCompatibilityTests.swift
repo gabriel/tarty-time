@@ -111,14 +111,14 @@ struct TartCompatibilityTests {
 
     @Test(arguments: [true, false])
     func olderSetKeepsTheDisplaySetting(_ refit: Bool) throws {
-        var hardware = Hardware(system: "Linux", cores: 2, memoryMB: 2048, display: Display(width: 1024, height: 768),
+        var hardware = Hardware(system: "Linux", cores: 4, memoryMB: 2048, display: Display(width: 1024, height: 768),
                                 displayRefit: refit, macAddress: "02:00:00:00:00:01")
         let vm = Machine(id: .init("Old Linux"), state: .stopped, diskGB: 10, allocatedGB: 1, hardware: hardware)
-        hardware.cores = 4
+        hardware.cores = 2
         let edit = TartCommand.configure(vm, hardware: hardware, diskGB: 10)
         #expect(try edit.arguments(for: TartVersion("2.40.1")) ==
-                ["set", "--cpu", "4", refit ? "--display-refit" : "--no-display-refit", "--", vm.name])
-        #expect(try edit.arguments(for: TartVersion("2.41.0")) == ["set", "--cpu", "4", "--", vm.name])
+                ["set", "--cpu", "2", refit ? "--display-refit" : "--no-display-refit", "--", vm.name])
+        #expect(try edit.arguments(for: TartVersion("2.41.0")) == ["set", "--cpu", "2", "--", vm.name])
         #expect(try TartVersion("2.40.0").incompatibility(for: .run(vm, mode: .headless, options: RunOptions())) == nil)
         var options = RunOptions()
         options.suspendable = true
